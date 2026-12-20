@@ -1029,7 +1029,7 @@ index c3d98a2..32944e4 100644
      });
      for(const peerId of peerIds) {
 diff --git a/src/lib/uiNotificationsManager.ts b/src/lib/uiNotificationsManager.ts
-index 725b927..396fdee 100644
+index 725b927..17958e4 100644
 --- a/src/lib/uiNotificationsManager.ts
 +++ b/src/lib/uiNotificationsManager.ts
 @@ -40,6 +40,7 @@ import AudioAssetPlayer from '@helpers/audioAssetPlayer';
@@ -1077,18 +1077,6 @@ index 725b927..396fdee 100644
      notification.silent = true;// message.pFlags.silent || false;
  
      if(!hideContent) {
-@@ -876,6 +889,11 @@ export class UiNotificationsManager {
-   }
- 
-   public async notify(data: NotifyOptions, pushData: PushNotificationObject) {
-+    if(PasscodeLockScreenController.getIsLocked()) {
-+      this.log('notify suppressed while the passcode lock is on');
-+      return;
-+    }
-+
-     this.log('notify', data, idleController.isIdle, this.notificationsUiSupport, this.stopped);
- 
-     if(this.stopped) {
 diff --git a/src/pages/bootstrapIm.ts b/src/pages/bootstrapIm.ts
 index 6a1467e..ff3b741 100644
 --- a/src/pages/bootstrapIm.ts
