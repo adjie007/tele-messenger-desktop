@@ -10,7 +10,10 @@ function invoke(cmd: string, args?: unknown) {
 }
 
 let busy = false;
-let autoChecked = false;
+let autoScheduled = false;
+let lastAutoCheck = 0;
+const AUTO_CHECK_INTERVAL = 6 * 60 * 60 * 1000;
+const FOCUS_RECHECK_INTERVAL = 60 * 60 * 1000;
 
 async function check(): Promise<UpdateInfo | null> {
   if(!invoke) throw new Error('UNAVAILABLE');
@@ -51,26 +54,31 @@ export async function checkForUpdates() {
   }
 }
 
-async function autoCheckForUpdates() {
-  if(autoChecked) return;
-  autoChecked = true;
+async function autoCheckForUpdates(minInterval: number) {
+  const now = Date.now();
+  if(busy || now - lastAutoCheck < minInterval) return;
+  lastAutoCheck = now;
+  busy = true;
   try {
     const update = await check();
-    if(!update || busy) return;
-    busy = true;
-    try {
-      await promptAndInstall(update);
-    } finally {
-      busy = false;
-    }
+    if(update) await promptAndInstall(update);
   } catch{
     // An automatic check stays quiet: the manual one reports why it failed.
+  } finally {
+    busy = false;
   }
 }
 
 export function scheduleAutoUpdateCheck(delayMs = 10000) {
-  if(import.meta.env.DEV) return;
+  if(import.meta.env.DEV || autoScheduled) return;
+  autoScheduled = true;
   setTimeout(() => {
-    void autoCheckForUpdates();
+    void autoCheckForUpdates(0);
   }, delayMs);
+  setInterval(() => {
+    void autoCheckForUpdates(AUTO_CHECK_INTERVAL);
+  }, AUTO_CHECK_INTERVAL);
+  window.addEventListener('focus', () => {
+    void autoCheckForUpdates(FOCUS_RECHECK_INTERVAL);
+  });
 }
