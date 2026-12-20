@@ -1,0 +1,21 @@
+{
+  "name": "tele-messenger-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build:web": "pnpm --dir tweb exec vite build && node scripts/stage-web.mjs",
+    "tauri": "tauri",
+    "tweb:setup": "node scripts/setup-tweb.mjs",
+    "tweb:apply": "node scripts/tweb-overlay.mjs apply",
+    "tweb:save": "node scripts/tweb-overlay.mjs save",
+    "tweb:test": "node scripts/tweb-overlay.mjs apply && pnpm --dir tweb exec vitest run src/tests/vault src/tests/chatExport"
+  },
+  "devDependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@tauri-apps/cli": "^2",
+    "opentype.js": "^2.0.2",
+    "png-to-ico": "^3.0.2",
+    "sharp": "^0.35.6"
+  }
+}

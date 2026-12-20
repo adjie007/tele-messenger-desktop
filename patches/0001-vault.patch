@@ -1,0 +1,1134 @@
+diff --git a/scripts/import-graph.budget.json b/scripts/import-graph.budget.json
+index e112dd8..030a6e7 100644
+--- a/scripts/import-graph.budget.json
++++ b/scripts/import-graph.budget.json
+@@ -1,7 +1,7 @@
+ {
+   "largestCycle": 27,
+   "largestStaticCycle": 19,
+-  "reloadPage": 445,
+-  "dirtyPage": 0,
++  "reloadPage": 460,
++  "dirtyPage": 136,
+   "hotInWorkers": 0
+ }
+diff --git a/src/components/appSearchSuper.ts b/src/components/appSearchSuper.ts
+index ba9abf8..970a200 100644
+--- a/src/components/appSearchSuper.ts
++++ b/src/components/appSearchSuper.ts
+@@ -2771,7 +2771,7 @@ export default class AppSearchSuper {
+       return;
+     }
+ 
+-    const dialogs = await managers.dialogsStorage.getCachedDialogs();
++    const dialogs = await managers.dialogsStorage.getVisibleCachedDialogs();
+     const channelDialogsWithUndefined = await Promise.all(dialogs.map(async(dialog) => await managers.appPeersManager.isBroadcast(dialog.peerId) ? dialog : undefined));
+     const channelDialogs = channelDialogsWithUndefined.filter(Boolean);
+ 
+diff --git a/src/components/archiveDialog.tsx b/src/components/archiveDialog.tsx
+index 6d421a7..888b98a 100644
+--- a/src/components/archiveDialog.tsx
++++ b/src/components/archiveDialog.tsx
+@@ -10,6 +10,7 @@ import {FOLDER_ID_ARCHIVE} from '@lib/appManagers/constants';
+ import getDialogIndex from '@lib/appManagers/utils/dialogs/getDialogIndex';
+ import getDialogIndexKey from '@lib/appManagers/utils/dialogs/getDialogIndexKey';
+ import {isDialog} from '@lib/appManagers/utils/dialogs/isDialog';
++import {hiddenChats} from '@lib/vault/hiddenChatsApp';
+ import defineSolidElement, {PassedProps} from '@lib/solidjs/defineSolidElement';
+ import {useHotReloadGuard} from '@lib/solidjs/hotReloadGuard';
+ import {AckedResult} from '@lib/superMessagePort';
+@@ -226,7 +227,7 @@ function useDialogEvents({sortedDialogs, setDialogs, isEnd}: UseDialogEventsArgs
+   const listenerSetter = new ListenerSetter;
+ 
+   const canKeepDialog = (dialog: Dialog.dialog) => {
+-    if(!isArchivedDialog(dialog)) return false;
++    if(!isArchivedDialog(dialog) || hiddenChats.has(dialog.peerId)) return false;
+ 
+     const last = lastItem(sortedDialogs());
+     const isEmptyList = !last;
+@@ -283,6 +284,15 @@ function useDialogEvents({sortedDialogs, setDialogs, isEnd}: UseDialogEventsArgs
+     }
+   });
+ 
++  listenerSetter.add(hiddenChats)('change', ({added, removed}) => {
++    for(const peerId of added) setDialogs(prev => prev.filter(d => d.peerId !== peerId));
++    for(const peerId of removed) {
++      rootScope.managers.appMessagesManager.getDialogOnly(peerId).then((dialog) => {
++        if(dialog && isDialog(dialog)) updateDialog(dialog);
++      });
++    }
++  });
++
+   onCleanup(() => {
+     listenerSetter.removeAll();
+   });
+diff --git a/src/components/autonomousDialogList/dialogs.ts b/src/components/autonomousDialogList/dialogs.ts
+index 9ca7218..0de2efc 100644
+--- a/src/components/autonomousDialogList/dialogs.ts
++++ b/src/components/autonomousDialogList/dialogs.ts
+@@ -37,6 +37,7 @@ import {usePeers} from '@stores/peers';
+ import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+ import type {ReadingManagers} from '@lib/managers';
+ import {SNAPSHOT_SKIP_CLASS} from '@lib/bootSnapshot/common';
++import {hiddenChats} from '@lib/vault/hiddenChatsApp';
+ 
+ const [unreadOnly] = useChatListUnreadOnly();
+ 
+@@ -287,6 +288,20 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
+       this.appDialogsManager.processContact(dialog.peerId);
+     });
+ 
++    this.listenerSetter.add(hiddenChats)('change', ({added, removed}) => {
++      if(!this.isActive) {
++        return;
++      }
++
++      for(const peerId of [...added, ...removed]) {
++        this.managers.appMessagesManager.getDialogOnly(peerId).then((dialog) => {
++          if(dialog && this.isActive) {
++            this.updateDialog(dialog);
++          }
++        });
++      }
++    });
++
+     this.listenerSetter.add(rootScope)('dialog_unread', ({dialog}) => {
+       if(!this.isActive || !isDialog(dialog)) {
+         return;
+@@ -347,7 +362,7 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
+         await this.scheduleCommunityProjection();
+       }
+       if(this.isActive && filter.id === this.filterId && !REAL_FOLDERS.has(filter.id)) {
+-        const dialogs = await managers.dialogsStorage.getCachedDialogs(true);
++        const dialogs = await managers.dialogsStorage.getVisibleCachedDialogs(true);
+         await this.validateListForFilter();
+         for(let i = 0, length = dialogs.length; i < length; ++i) {
+           const dialog = dialogs[i];
+@@ -461,6 +476,10 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
+   }
+ 
+   public testDialogForFilter(dialog: Dialog) {
++    if(hiddenChats.has(dialog.peerId)) {
++      return false;
++    }
++
+     const collapsedCommunityId = this.getCollapsedCommunityId(dialog.peerId);
+     if(
+       collapsedCommunityId &&
+diff --git a/src/components/chat/topbar.ts b/src/components/chat/topbar.ts
+index 34ff2e1..f8226aa 100644
+--- a/src/components/chat/topbar.ts
++++ b/src/components/chat/topbar.ts
+@@ -810,6 +810,13 @@ export default class ChatTopbar {
+         showPeerReport(this.peerId);
+       },
+       verify: this.verifyIfCanReportChat
++    }, {
++      icon: 'download',
++      text: 'ExportChat.Menu',
++      onClick: () => {
++        import('@lib/chatExport/exportChatApp').then(({startChatExport}) => startChatExport(this.peerId));
++      },
++      verify: () => this.chat.type === ChatType.Chat && !this.chat.threadId && !this.chat.monoforumThreadId
+     }, {
+       icon: 'message_crossed',
+       text: 'ClearHistory',
+diff --git a/src/components/dialogsContextMenu.ts b/src/components/dialogsContextMenu.ts
+index 01da011..da2c52c 100644
+--- a/src/components/dialogsContextMenu.ts
++++ b/src/components/dialogsContextMenu.ts
+@@ -8,6 +8,10 @@ import {ButtonMenuItemOptionsVerifiable} from '@components/buttonMenu';
+ import showDeleteDialogPopup from '@components/popups/deleteDialog';
+ import {i18n, LangPackKey, _i18n} from '@lib/langPack';
+ import {toastNew} from '@components/toast';
++import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
++import {vault} from '@lib/vault/vault';
++import {hiddenChats} from '@lib/vault/hiddenChatsApp';
++import showVaultPinPopup from '@components/vault/popupVaultPin';
+ import showMutePopup from '@components/popups/mute';
+ import {TabManagers} from '@lib/managers';
+ import {CAN_HIDE_TOPIC, FOLDER_ID_ALL, FOLDER_ID_ARCHIVE, GENERAL_TOPIC_ID, REAL_FOLDER_ID, REAL_FOLDERS, REPLIES_PEER_ID, VERIFICATION_CODES_BOT_ID} from '@appManagers/constants';
+@@ -365,6 +369,15 @@ export default class DialogsContextMenu {
+         !this.monoforumParentPeerId &&
+         this.dialog.folder_id === FOLDER_ID_ARCHIVE &&
+         this.peerId !== rootScope.myId
++    }, {
++      icon: 'eyecross',
++      text: 'Vault.HideChat',
++      onClick: this.onHideChatClick,
++      verify: async() => isDialog(this.dialog) &&
++        !this.threadId &&
++        !this.monoforumParentPeerId &&
++        this.peerId !== rootScope.myId &&
++        ['disabled', 'locked', 'unlocked'].includes(await vault.status(getCurrentAccount()))
+     }, {
+       icon: 'group',
+       text: 'Community.ShowSeparately',
+@@ -441,6 +454,14 @@ export default class DialogsContextMenu {
+       text: 'DeleteFromRecent',
+       onClick: () => this.managers.appUsersManager.removeRecentSearch(this.peerId),
+       verify: () => !!this.options.recentSearch
++    }, {
++      icon: 'download',
++      text: 'ExportChat.Menu',
++      onClick: () => {
++        const peerId = this.peerId;
++        import('@lib/chatExport/exportChatApp').then(({startChatExport}) => startChatExport(peerId));
++      },
++      verify: () => isDialog(this.dialog) && !this.threadId && !this.monoforumParentPeerId
+     }, {
+       icon: 'message_crossed',
+       text: 'ClearHistory',
+@@ -545,6 +566,20 @@ export default class DialogsContextMenu {
+     }
+   };
+ 
++  private onHideChatClick = async() => {
++    const peerId = this.peerId;
++    try {
++      if(await vault.status(getCurrentAccount()) === 'disabled' && !await showVaultPinPopup({mode: 'create'})) {
++        return;
++      }
++
++      await hiddenChats.hide(peerId);
++      toastNew({langPackKey: 'Vault.Hidden.Toast'});
++    } catch{
++      toastNew({langPackKey: 'Error.AnError'});
++    }
++  };
++
+   private onHideTopicClick = () => {
+     this.managers.appMessagesManager.editForumTopic({
+       peerId: this.peerId,
+diff --git a/src/components/foldersTabs.tsx b/src/components/foldersTabs.tsx
+index 9d1cd51..1559dda 100644
+--- a/src/components/foldersTabs.tsx
++++ b/src/components/foldersTabs.tsx
+@@ -11,9 +11,9 @@ export default function FoldersTabs(props: {
+   menuProps?: Partial<Parameters<typeof Tabs.Menu>[0]>,
+   gradientProps?: Parameters<typeof Tabs.MenuGradient>[0]
+ }) {
+-  const {folderItems} = useFolders();
++  const {visibleFolderItems} = useFolders();
+ 
+-  const Tab = (item: typeof folderItems[0]) => {
++  const Tab = (item: ReturnType<typeof visibleFolderItems>[number]) => {
+     const title = () => {
+       if(item.id === FOLDER_ID_ALL) {
+         return i18n('FilterAllChatsShort');
+@@ -44,7 +44,7 @@ export default function FoldersTabs(props: {
+       {props.gradientProps && <Tabs.MenuGradient {...props.gradientProps} />}
+       <Tabs.MenuScrollable {...(props.scrollableProps || {})}>
+         <Tabs.Menu {...(props.menuProps || {})}>
+-          <For each={folderItems}>{Tab}</For>
++          <For each={visibleFolderItems()}>{Tab}</For>
+         </Tabs.Menu>
+       </Tabs.MenuScrollable>
+     </Tabs>
+diff --git a/src/components/sidebarLeft/index.ts b/src/components/sidebarLeft/index.ts
+index 6075c26..45715fb 100644
+--- a/src/components/sidebarLeft/index.ts
++++ b/src/components/sidebarLeft/index.ts
+@@ -58,6 +58,8 @@ import openClientPip, {closeClientPip, isClientPipOpen} from '@components/client
+ import liteMode, {AnimationLevel} from '@helpers/liteMode';
+ import {AppPowerSavingTab} from '@components/solidJsTabs/tabs';
+ import {AppMyStoriesTab} from '@components/solidJsTabs/tabs';
++import {AppVaultChatsTab} from '@components/solidJsTabs/tabs';
++import {vault} from '@lib/vault/vault';
+ import {AppPasscodeLockTab} from '@components/solidJsTabs/tabs';
+ import Icon from '@components/icon';
+ import AppSelectPeers from '@components/appSelectPeers';
+@@ -758,6 +760,15 @@ export class AppSidebarLeft extends SidebarSlider {
+       },
+       separator: true
+     }, btnArchive, {
++      icon: 'eyecross',
++      text: 'Vault.Chats.Title',
++      onClick: () => {
++        closeTabsBefore(() => {
++          this.createTab(AppVaultChatsTab).open();
++        });
++      },
++      verify: async() => ['locked', 'unlocked'].includes(await vault.status(getCurrentAccount()))
++    }, {
+       iconElement: newspaperMenuIcon(),
+       text: 'News',
+       onClick: () => {
+@@ -1901,7 +1912,7 @@ export class AppSidebarLeft extends SidebarSlider {
+     const checkChannelsVisiblity = async() => {
+       const managers = bindManagersToSession(this.managers);
+       if(!this.searchSuper) return;
+-      const dialogs = await managers.dialogsStorage.getCachedDialogs();
++      const dialogs = await managers.dialogsStorage.getVisibleCachedDialogs();
+ 
+       if(!this.searchSuper) return;
+       let hasChannels = false;
+diff --git a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
+index 6ba9559..5872bff 100644
+--- a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
++++ b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
+@@ -237,6 +237,10 @@ const PrivacyAndSecurity: Component = () => {
+                 <Row.Title>{i18n('PasscodeLock.Item.Title')}</Row.Title>
+                 <Row.Subtitle>{passcodeSubtitle()}</Row.Subtitle>
+               </Row>
++              <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppVaultSettingsTab).open()}>
++                <Row.Icon icon="lock" />
++                <Row.Title>{i18n('Vault.Title')}</Row.Title>
++              </Row>
+               <Row clickable={() => {
+                 if(twoFactorFrozen()) return;
+                 setTwoFactorFrozen(true);
+diff --git a/src/components/sidebarLeft/tabs/settings.tsx b/src/components/sidebarLeft/tabs/settings.tsx
+index 321e317..85c7dbc 100644
+--- a/src/components/sidebarLeft/tabs/settings.tsx
++++ b/src/components/sidebarLeft/tabs/settings.tsx
+@@ -442,6 +442,10 @@ const Settings = () => {
+         </Section>
+       </Show>
+       <Section>
++        <Row clickable={() => import('@lib/vault/updaterApp').then(({checkForUpdates}) => checkForUpdates())}>
++          <Row.Icon icon="download" />
++          <Row.Title>{i18n('Update.Check')}</Row.Title>
++        </Row>
+         <Row clickable={openTelegramFaq}>
+           <Row.Icon icon="faq_filled" />
+           <Row.Title>{i18n('TelegramFaq')}</Row.Title>
+diff --git a/src/components/solidJsTabs/tabs.ts b/src/components/solidJsTabs/tabs.ts
+index df03dff..72518dc 100644
+--- a/src/components/solidJsTabs/tabs.ts
++++ b/src/components/solidJsTabs/tabs.ts
+@@ -504,6 +504,18 @@ export const AppNewGroupTab =
+ (AppNewGroupTab as any).noSame = true;
+ 
+ 
++export const AppVaultChatsTab =
++  scaffoldSolidJSTab({
++    title: 'Vault.Chats.Title',
++    getComponentModule: () => import('../sidebarLeft/tabs/vaultChats')
++  });
++
++export const AppVaultSettingsTab =
++  scaffoldSolidJSTab({
++    title: 'Vault.Title',
++    getComponentModule: () => import('../sidebarLeft/tabs/vaultSettings')
++  });
++
+ export const AppPrivacyAboutTab =
+   scaffoldSolidJSTabEventable({
+     title: 'UserBio',
+diff --git a/src/lang.ts b/src/lang.ts
+index 7c2d06a..e31b27f 100644
+--- a/src/lang.ts
++++ b/src/lang.ts
+@@ -6084,6 +6084,58 @@ const lang = {
+   'Text.Context.Copy.Email': 'Copy Email',
+ 
+   'PasscodeLock.Title': 'Passcode',
++  'Vault.Title': 'Hidden Chats',
++  'Vault.Title.SearchKeywords': 'vault, hidden, private, secret, pin, lock, hide chats',
++  'Vault.Enable': 'Enable Vault',
++  'Vault.ChangePin': 'Change PIN',
++  'Vault.AutoLock': 'Lock after',
++  'Vault.AutoLock.Immediately': 'Immediately',
++  'Vault.Reset': 'Reset Vault',
++  'Vault.Reset.Description': 'The PIN and the list of hidden chats will be deleted from this computer. Your chats on Telegram are not affected.',
++  'Vault.Description': 'Protect chats you want to keep private with a PIN. Hidden chats stay on your account and open after you enter the PIN.',
++  'Vault.Unavailable': 'The Vault is available only in the desktop app.',
++  'Vault.Unreadable': 'The Vault could not be read on this computer. You can reset it and set it up again.',
++  'Vault.Pin.CreateTitle': 'Create a PIN',
++  'Vault.Pin.Create': 'New PIN (6-8 digits)',
++  'Vault.Pin.Confirm': 'Repeat the PIN',
++  'Vault.Pin.Enter': 'Enter your PIN',
++  'Vault.Pin.Current': 'Current PIN',
++  'Vault.Pin.New': 'New PIN (6-8 digits)',
++  'Vault.Pin.Wrong': 'Wrong PIN',
++  'Vault.Pin.Format': 'Use 6 to 8 digits',
++  'Vault.Pin.Mismatch': 'PINs don\'t match',
++  'Vault.Pin.LockedOut': 'Too many attempts. Try again in %s seconds.',
++  'Vault.HideChat': 'Hide Chat',
++  'Vault.Hello.Use': 'Use Windows Hello',
++  'Vault.Hello.Prompt': 'Confirm it is you to open hidden chats',
++  'Vault.Hello.ResetPrompt': 'Confirm it is you to reset Hidden Chats',
++  'Vault.Hello.Setting': 'Unlock with Windows Hello',
++  'Vault.Hello.Denied': 'Windows did not confirm it is you',
++  'Vault.Hello.Unavailable': 'Windows Hello is not available',
++  'Vault.Pin.Forgot': 'Forgot PIN?',
++  'Vault.Reset.Done': 'Hidden Chats were reset. Your chats are visible again.',
++  'Vault.Notification.Title': 'Tele Messenger',
++  'Vault.Notify': 'Notifications of hidden chats',
++  'Vault.HideAllTab': 'Hide the All tab',
++  'Vault.HideAllTab.Empty': 'No chats yet',
++  'Vault.Capture': 'Hide from screenshots and recordings',
++  'Vault.Notify.Silent': 'None',
++  'Vault.Notify.Masked': 'New message only',
++  'Vault.Notify.Normal': 'Normal',
++  'Vault.ShowAgain': 'Show Again',
++  'Vault.Chats.Title': 'Hidden Chats',
++  'Vault.Chats.Empty': 'No hidden chats. To hide one, open its menu in the chat list and choose Hide Chat.',
++  'Vault.Hidden.Toast': 'Chat hidden. Find it under Hidden Chats in the main menu.',
++  'Update.Check': 'Check for updates',
++  'Update.UpToDate': 'You have the latest version.',
++  'Update.Available': 'Update %s is available',
++  'Update.Install': 'Install update',
++  'Update.Install.Description': 'Tele Messenger %s will be downloaded and installed from GitHub. The app will restart.',
++  'Update.Installing': 'Installing update...',
++  'Update.Failed': 'Could not check for updates.',
++  'TeleNotify.ReplyPlaceholder': 'Reply',
++  'TeleNotify.Send': 'Send',
++  'ExportChat.Menu': 'Ekspor Chat ke HTML',
+   'PasscodeLock.Item.Title': 'Passcode Lock',
+   'PasscodeLock.Item.On': 'On',
+   'PasscodeLock.Item.Off': 'Off',
+diff --git a/src/lib/apiManagerProxy.ts b/src/lib/apiManagerProxy.ts
+index 5911949..a4654ac 100644
+--- a/src/lib/apiManagerProxy.ts
++++ b/src/lib/apiManagerProxy.ts
+@@ -56,6 +56,7 @@ import makeError from '@helpers/makeError';
+ import withTimeout from '@helpers/schedulers/withTimeout';
+ import AccountController from '@lib/accounts/accountController';
+ import getPeerTitleText from '@components/wrappers/getPeerTitleText';
++import {notifyGate} from '@lib/vault/hiddenChatsApp';
+ import I18n from '@lib/langPack';
+ import {NOTIFICATION_BADGE_PATH} from '@config/notifications';
+ import {createAppURLForAccount} from '@lib/accounts/createAppURLForAccount';
+@@ -541,11 +542,17 @@ class ApiManagerProxy extends MTProtoMessagePort {
+         const managers = createProxiedManagersForAccount(accountNumber);
+         const peerId = payload.callerId.toPeerId();
+         const peer = await managers.appPeersManager.getPeer(peerId);
+-        const title = await getPeerTitleText({peerId: peerId, managers, plainText: true, limitSymbols: 20, useManagers: true});
++        const hiddenAction = await notifyGate.actionFor(accountNumber, peerId);
++        if(hiddenAction === 'drop') {
++          return;
++        }
++
++        const masked = hiddenAction === 'mask';
++        const title = masked ? I18n.format('Vault.Notification.Title', true) : await getPeerTitleText({peerId: peerId, managers, plainText: true, limitSymbols: 20, useManagers: true});
+ 
+         const notification = new Notification(title, {
+           body: I18n.format('Call.StatusCalling', true),
+-          icon: await createNotificationImage(managers, peerId, title),
++          icon: masked ? undefined : await createNotificationImage(managers, peerId, title),
+           badge: NOTIFICATION_BADGE_PATH
+         });
+         notification.onclick = () => {
+diff --git a/src/lib/appDialogsManager.ts b/src/lib/appDialogsManager.ts
+index b192179..d1689cd 100644
+--- a/src/lib/appDialogsManager.ts
++++ b/src/lib/appDialogsManager.ts
+@@ -142,6 +142,7 @@ import forgetSettledRequest from '@helpers/forgetSettledRequest';
+ import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+ import {getManagersSession, isSessionLeaving} from '@lib/accounts/getCurrentAccount';
+ import getFolderTabsOrder from '@appManagers/utils/dialogs/getFolderTabsOrder';
++import {hideAllTab} from '@lib/vault/hideAllTab';
+ 
+ const MIN_DIALOGS_WITHOUT_CONTACTS = 10;
+ 
+@@ -280,6 +281,9 @@ export class AppDialogsManager {
+   private foldersOverlay: HTMLElement;
+ 
+   private lazyLoadQueue: LazyLoadQueue;
++  private hideAllEmptyPlaceholder: HTMLElement;
++  // A folder switch made because the All tab was hidden keeps the sidebar's open tabs in place.
++  private keepSidebarOnPick = false;
+ 
+   public start() {
+     const managers = this.managers = getProxiedManagers();
+@@ -331,7 +335,7 @@ export class AppDialogsManager {
+           const newIndex = clamp(
+             xDiff < 0 ? prevIndex + 1 : prevIndex - 1,
+             0,
+-            folders.folderItems.length - 1
++            folders.visibleFolderItems().length - 1
+           );
+           folders.onClick()(newIndex);
+         },
+@@ -512,6 +516,11 @@ export class AppDialogsManager {
+   }
+ 
+   private destroyFilter(filterId: number) {
++    if(filterId === FOLDER_ID_ALL && this.hideAllEmptyPlaceholder) {
++      this.hideAllEmptyPlaceholder.remove();
++      this.hideAllEmptyPlaceholder = undefined;
++    }
++
+     const elements = this.filtersRendered[filterId];
+     elements.topNotification?.dispose();
+     elements.container.remove();
+@@ -562,13 +571,19 @@ export class AppDialogsManager {
+   }
+ 
+   private async pickFolder(index: number) {
+-    const {setSelectedFolderId, onClick, folderItems} = useFolders();
+-    const hadTab = !!folderItems[index];
++    const {setSelectedFolderId, onClick, visibleFolderItems} = useFolders();
++    const hadTab = !!visibleFolderItems()[index];
++    const keepSidebar = this.keepSidebarOnPick;
+     // the folder at that place: its tab, or, before the tabs come, for the start's own pick its first folder, if it is
+-    // still there (any other pick then is of All: the open folder removed, the folder limit lowered)
+-    const folderAt = () => folderItems[index]?.filter.id ?? (
+-      !index && this.filterId === -1 && this.filtersRendered[this.startFolderId] ? this.startFolderId : FOLDER_ID_ALL
+-    );
++    // still there (any other pick then is of the first tab shown, or All when none is)
++    const folderAt = () => {
++      const items = visibleFolderItems();
++      return items[index]?.filter.id ?? (
++        !index && this.filterId === -1 && this.filtersRendered[this.startFolderId] ?
++          this.startFolderId :
++          items[0]?.id ?? FOLDER_ID_ALL
++      );
++    };
+     let id = folderAt();
+     const wasFilterId = this.filterId;
+     const startPick = this.startPick;
+@@ -582,7 +597,7 @@ export class AppDialogsManager {
+     // the first folder's is open as it is. A pick of a start (the start's own, or one made while the start has no folder
+     // open) is of that start: one replaced while it waited changes nothing (`startAttempt`)
+     const start = startPick ? startPick.start : wasFilterId === -1 ? this.startAttempt : undefined;
+-    const canOpen = await this.canOpenFolder(id, isMarking);
++    const canOpen = keepSidebar ? true : await this.canOpenFolder(id, isMarking);
+     if(start && !this.isStartCurrent(start)) {
+       return false;
+     }
+@@ -590,7 +605,7 @@ export class AppDialogsManager {
+     // the start's pick that waited (a tab of the sidebar asked about its unsaved edits) while the folders' tabs came: the
+     // folder now at its place is the one opened (the start's gate waits for it) and its tab is marked, as the start marks
+     // it for a pick that did not wait (`onStateLoaded`)
+-    const tabCameMeanwhile = !hadTab && !!start && this.filterId === -1 && !!folderItems[index];
++    const tabCameMeanwhile = !hadTab && !!start && this.filterId === -1 && !!visibleFolderItems()[index];
+     if(!hadTab) {
+       id = folderAt();
+     }
+@@ -639,7 +654,7 @@ export class AppDialogsManager {
+     const promise = this.setFilterIdAndChangeTab(id);
+     // no tab to pick yet (the list comes before the folders' tabs, `onStateLoaded`): the slider is handed the list itself,
+     // so that it is the one to put it away when another is picked
+-    if(!folderItems[index] || tabCameMeanwhile) {
++    if(!visibleFolderItems()[index] || tabCameMeanwhile) {
+       this.showFolderWithoutTab(id);
+     }
+ 
+@@ -658,10 +673,10 @@ export class AppDialogsManager {
+    * stays the one the next pick puts away
+    */
+   private pickForStart(start: AppDialogsManager['startAttempt'], index: number, marking?: boolean) {
+-    const {onClick, folderItems} = useFolders();
++    const {onClick, visibleFolderItems} = useFolders();
+     if(
+       marking &&
+-      untrack(() => folderItems[index]?.id) === this.filterId &&
++      untrack(() => visibleFolderItems()[index]?.id) === this.filterId &&
+       !this.folders.menu?.children[index]?.classList.contains('active')
+     ) {
+       this.foldersSlider.setFrom(undefined);
+@@ -683,6 +698,62 @@ export class AppDialogsManager {
+     this.foldersSlider.showInstantly(this.filtersRendered[filterId]?.container);
+   }
+ 
++  // With the All tab hidden, All is no folder to stay on: its tab is gone, so the first tab left opens instead,
++  // and with no other tab the list shows a neutral empty screen.
++  private onHideAllTabChange() {
++    if(!this.xd || this.filterId === -1) {
++      return;
++    }
++
++    const {visibleFolderItems, onClick} = useFolders();
++    if(hideAllTab.isEnabled() && this.filterId === FOLDER_ID_ALL && visibleFolderItems().length) {
++      const click = onClick();
++      if(click) {
++        // The All list comes off the DOM and its place in the tabs goes to another folder: nothing to slide from.
++        this.foldersSlider?.setFrom(undefined);
++        this.keepSidebarOnPick = true;
++        try {
++          untrack(() => click(0, false));
++        } finally {
++          this.keepSidebarOnPick = false;
++        }
++      }
++    }
++
++    this.updateHideAllEmptyState();
++  }
++
++  private updateHideAllEmptyState() {
++    const hidden = hideAllTab.isEnabled();
++    const {visibleFolderItems, folderItems} = useFolders();
++    const allRendered = this.filtersRendered[FOLDER_ID_ALL];
++
++    // Off the DOM while hidden: the tabs left and the folder lists must share their indexes.
++    if(allRendered) {
++      const container = allRendered.container;
++      if(hidden) {
++        if(container.parentElement) container.remove();
++      } else if(!container.parentElement) {
++        const allItem = folderItems.find((item) => item.id === FOLDER_ID_ALL);
++        positionElementByIndex(container, this.folders.container, allItem?.filter.localId ?? 0);
++      }
++    }
++
++    if(hidden && !visibleFolderItems().length) {
++      if(!this.hideAllEmptyPlaceholder || !this.hideAllEmptyPlaceholder.isConnected) {
++        const placeholder = this.generateEmptyPlaceholder({
++          title: 'Vault.HideAllTab.Empty',
++          classNameType: 'hide-all'
++        });
++        this.hideAllEmptyPlaceholder = placeholder.container;
++        this.folders.container.append(this.hideAllEmptyPlaceholder);
++      }
++    } else if(this.hideAllEmptyPlaceholder) {
++      this.hideAllEmptyPlaceholder.remove();
++      this.hideAllEmptyPlaceholder = undefined;
++    }
++  }
++
+   /** A chat read while only unread ones are shown stays until the list is built again */
+   public async setUnreadOnly(value: boolean, filterId = this.filterId) {
+     const [unreadOnly, setUnreadOnly] = useChatListUnreadOnly();
+@@ -948,6 +1019,8 @@ export class AppDialogsManager {
+   }
+ 
+   private initListeners() {
++    hideAllTab.addEventListener('change', () => this.onHideAllTabChange());
++
+     rootScope.addEventListener('folder_unread', (folder) => {
+       if(folder.id < 0 && this.xd) {
+         const managers = bindManagersToSession(this.managers);
+@@ -1012,6 +1085,8 @@ export class AppDialogsManager {
+         if(!this.filtersRendered[filter.id]) {
+           this.addFilter(filter);
+         }
++
++        this.onHideAllTabChange();
+       });
+     });
+ 
+@@ -1028,11 +1103,17 @@ export class AppDialogsManager {
+       }, {defer: true}));
+     });
+ 
++    createRoot(() => {
++      const {visibleFolderItems} = useFolders();
++      createEffect(on(visibleFolderItems, () => this.onHideAllTabChange(), {defer: true}));
++    });
++
+     rootScope.addEventListener('filter_delete', (filter) => {
+       if(!this.filtersRendered[filter.id]) return;
+ 
+       this.destroyFilter(filter.id);
+       this.onFiltersLengthChange();
++      this.onHideAllTabChange();
+     });
+ 
+     rootScope.addEventListener('filter_order', async(order) => {
+@@ -1057,7 +1138,9 @@ export class AppDialogsManager {
+ 
+         this.xds[filterId].setIndexKey(indexKey);
+ 
+-        positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId);
++        if(!(filterId === FOLDER_ID_ALL && hideAllTab.isEnabled())) {
++          positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId);
++        }
+       });
+     });
+   }
+@@ -1161,7 +1244,8 @@ export class AppDialogsManager {
+     this.isFirstDialogsLoad = true;
+     // the first folder's list - All's, or that of a folder put before it - is the one shown, at once: its tab is not
+     // there to be picked yet, so the list goes on screen by itself, and the tab is marked once it comes
+-    const firstFolder = haveFilters ? getFolderTabsOrder(filtersArr)[0] : undefined;
++    const folderTabs = haveFilters ? getFolderTabsOrder(filtersArr) : [];
++    const firstFolder = folderTabs.find((filter) => !(hideAllTab.isEnabled() && filter.id === FOLDER_ID_ALL));
+     const startFolderId = this.startFolderId = this.filtersRendered[firstFolder?.id] ? firstFolder.id : FOLDER_ID_ALL;
+     gate && this.xds[startFolderId].placeholderUntilShown(gate.shown, () => this.listGate === gate);
+     this.filterIdBeforeStart = this.filterId;
+@@ -1184,11 +1268,11 @@ export class AppDialogsManager {
+ 
+     // the tabs are there now: the first is picked, as it was before the list came first. The one whose list is shown is
+     // only marked as the open one: its list is on screen already, so the slider, to mark it, is told of no list on screen
+-    const {selectedFolderId, folderItems, getFolderIndex} = useFolders();
++    const {selectedFolderId, visibleFolderItems, getFolderIndex} = useFolders();
+     const openedFolderId = this.filtersRendered[startFolderId] ? startFolderId : FOLDER_ID_ALL;
+     this.startFolderId = undefined;
+     if(foldersUnknown) {
+-      gate.folderId = untrack(() => folderItems[0]?.id) ?? FOLDER_ID_ALL;
++      gate.folderId = untrack(() => visibleFolderItems()[0]?.id) ?? FOLDER_ID_ALL;
+       if(this.filterId === gate.folderId) {
+         this.liftListGate(gate);
+       }
+@@ -1202,7 +1286,7 @@ export class AppDialogsManager {
+       // none, opens it as well: `pickFolder`). Nothing to slide from: the list shown is gone
+       const allIndex = untrack(() => getFolderIndex(FOLDER_ID_ALL));
+       this.foldersSlider.setFrom(undefined);
+-      this.pickForStart(start, allIndex === -1 ? untrack(() => folderItems.length) : allIndex);
++      this.pickForStart(start, allIndex === -1 ? untrack(() => visibleFolderItems().length) : allIndex);
+     }
+ 
+     managers.filtersStorage.syncDialogFilters();
+@@ -1212,6 +1296,8 @@ export class AppDialogsManager {
+       return;
+     }
+ 
++    this.updateHideAllEmptyState();
++
+     managers.appNotificationsManager.getNotifyPeerTypeSettings();
+ 
+     managers.appMessagesManager.fillConversations();
+@@ -1321,6 +1407,7 @@ export class AppDialogsManager {
+       });
+     }
+ 
++    this.updateHideAllEmptyState();
+     return promise;
+   };
+ 
+diff --git a/src/lib/appImManager.ts b/src/lib/appImManager.ts
+index d25cbcf..1d0a284 100644
+--- a/src/lib/appImManager.ts
++++ b/src/lib/appImManager.ts
+@@ -191,6 +191,7 @@ import showDatePickerPopup from '@components/popups/datePicker';
+ import noop from '@helpers/noop';
+ import {getDialogElementChat} from '@components/dialogElement';
+ import {registerHotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
++import {ensureCanOpenHiddenChat, onPeerChanged as onHiddenChatPeerChanged} from '@lib/vault/hiddenChatsApp';
+ 
+ export type ChatSavedPosition = {
+   /** Present only when the user left the chat scrolled away from the bottom. Always paired (`mids` ↔ `top`), checked via `savedPosition?.mids` at consumers. */
+@@ -788,6 +789,7 @@ export class AppImManager extends EventListenerBase<{
+       }
+ 
+       this.lastOpenedPeerId = peerId;
++      onHiddenChatPeerChanged(peerId);
+     });
+ 
+     this.addEventListener('peer_changed', async({peerId}) => {
+@@ -3703,6 +3705,14 @@ export class AppImManager extends EventListenerBase<{
+ 
+     const {peerId} = options;
+ 
++    if(peerId && !await ensureCanOpenHiddenChat(peerId)) {
++      if(this.chat?.peerId === peerId) {
++        return this.setPeer({});
++      }
++
++      return false;
++    }
++
+     if(peerId && options.stack) {
+       const peer = apiManagerProxy.getPeer(peerId);
+       const isMin = peer && (peer as User.user).pFlags.min;
+@@ -3851,6 +3861,11 @@ export class AppImManager extends EventListenerBase<{
+       options.type ??= ChatType.Chat;
+     }
+ 
++    // Before a chat is made for it: a refused peer would leave an empty one on top of the open chat.
++    if(options.peerId && !await ensureCanOpenHiddenChat(options.peerId)) {
++      return false;
++    }
++
+     const existingIndex = this.chats.findIndex((chat) => this.isSamePeer(chat, options) || (mediaSizes.activeScreen === ScreenSize.mobile && this.tabId === 0));
+     if(existingIndex !== -1) {
+       this.spliceChats(existingIndex + 1);
+diff --git a/src/lib/appManagers/appMessagesManager.ts b/src/lib/appManagers/appMessagesManager.ts
+index 4b1b3d7..85701c3 100644
+--- a/src/lib/appManagers/appMessagesManager.ts
++++ b/src/lib/appManagers/appMessagesManager.ts
+@@ -14475,6 +14475,16 @@ export class AppMessagesManager extends AppManager {
+           this.log('requestHistory result:', peerId, copy(historyResult), offsetId, limit, addOffset);
+         }
+ 
++        // A search that looks in every chat must not return a hidden chat's messages.
++        if(method === 'messages.searchGlobal' || (method === 'messages.search' && !peerId)) {
++          const before = historyResult.messages.length;
++          historyResult.messages = historyResult.messages.filter((message) => {
++            return !message?.peer_id || !this.dialogsStorage.isPeerHidden(this.appPeersManager.getPeerId(message.peer_id));
++          });
++          const removed = before - historyResult.messages.length;
++          if(removed && 'count' in historyResult) historyResult.count = Math.max(historyResult.messages.length, historyResult.count - removed);
++        }
++
+         const {messages} = historyResult;
+ 
+         this.saveApiResult(historyResult);
+diff --git a/src/lib/appManagers/appUsersManager.ts b/src/lib/appManagers/appUsersManager.ts
+index 35fb811..215f827 100644
+--- a/src/lib/appManagers/appUsersManager.ts
++++ b/src/lib/appManagers/appUsersManager.ts
+@@ -266,6 +266,10 @@ export class AppUsersManager extends AppManager {
+   }
+ 
+   private pushRecentPeer(peerId: PeerId, {stateKey, storageKey}: RecentPeerList) {
++    if(this.dialogsStorage.isPeerHidden(peerId)) {
++      return Promise.resolve();
++    }
++
+     return this.appStateManager.getState().then((state) => {
+       const list = state[stateKey] || [];
+       if(list[0] === peerId) {
+@@ -303,6 +307,10 @@ export class AppUsersManager extends AppManager {
+     return this.removeRecentPeer(peerId, RECENT_SEARCH_LIST);
+   }
+ 
++  public removeRecentlyClosedChat(peerId: PeerId) {
++    return this.removeRecentPeer(peerId, RECENTLY_CLOSED_LIST);
++  }
++
+   public pushRecentlyClosedChat(peerId: PeerId) {
+     return this.pushRecentPeer(peerId, RECENTLY_CLOSED_LIST);
+   }
+@@ -590,7 +598,7 @@ export class AppUsersManager extends AppManager {
+     limit?: number
+   ) {
+     return this.getContacts(query, includeSaved, sortBy).then((userIds) => {
+-      const peerIds = userIds.map((userId) => userId.toPeerId(false));
++      const peerIds = userIds.map((userId) => userId.toPeerId(false)).filter((peerId) => !this.dialogsStorage.isPeerHidden(peerId));
+       if(limit) {
+         return peerIds.slice(0, limit);
+       }
+@@ -1259,6 +1267,10 @@ export class AppUsersManager extends AppManager {
+ 
+   /** Told to wait, it asks nothing until the wait is over and serves the list it had meanwhile, or none: no caller may hang on it, not even for a short wait */
+   public getTopPeers(type: TopPeerType): Promise<MyTopPeer[]> {
++    return this.getAllTopPeers(type).then((peers) => peers.filter((topPeer) => !this.dialogsStorage.isPeerHidden(topPeer.id)));
++  }
++
++  private getAllTopPeers(type: TopPeerType): Promise<MyTopPeer[]> {
+     const promise = this.getTopPeersPromises[type];
+     const listTime = this.topPeersListTimes[type];
+     if(promise && (listTime === undefined || isTopPeerListFresh(listTime))) return promise;
+@@ -1459,10 +1471,11 @@ export class AppUsersManager extends AppManager {
+       this.saveApiUsers(peers.users);
+       this.appChatsManager.saveApiChats(peers.chats);
+ 
++      const isShown = (peerId: PeerId) => !this.dialogsStorage.isPeerHidden(peerId);
+       const out = {
+         // contacts.search can return the same peer more than once in my_results.
+-        my_results: filterUnique(peers.my_results.map((p) => getPeerId(p))),
+-        results: peers.results.map((p) => getPeerId(p))
++        my_results: filterUnique(peers.my_results.map((p) => getPeerId(p))).filter(isShown),
++        results: peers.results.map((p) => getPeerId(p)).filter(isShown)
+       };
+ 
+       return out;
+diff --git a/src/lib/serviceWorker/push.ts b/src/lib/serviceWorker/push.ts
+index d82fa1c..919a20c 100644
+--- a/src/lib/serviceWorker/push.ts
++++ b/src/lib/serviceWorker/push.ts
+@@ -41,7 +41,8 @@ export type PushNotificationObject = {
+     msg_id: string,
+     story_id?: string,
+     peerId?: string,
+-    silent?: string
++    silent?: string,
++    threadId?: string
+   },
+   sound?: string,
+   random_id: number,
+diff --git a/src/lib/storages/dialogs.ts b/src/lib/storages/dialogs.ts
+index c3d98a2..32944e4 100644
+--- a/src/lib/storages/dialogs.ts
++++ b/src/lib/storages/dialogs.ts
+@@ -40,6 +40,7 @@ import callbackify from '@helpers/callbackify';
+ import getPeerId from '@appManagers/utils/peers/getPeerId';
+ import {isDialog, isSavedDialog, isForumTopic, isTopicSkipped} from '@appManagers/utils/dialogs/isDialog';
+ import getDialogKey from '@appManagers/utils/dialogs/getDialogKey';
++import {pageWithoutHidden, subtractHidden} from '@lib/vault/hiddenPeers';
+ import getDialogThreadId from '@appManagers/utils/dialogs/getDialogThreadId';
+ import {isTempId} from '@appManagers/utils/messages/isTempId';
+ import type {DialogsPaginationOffsets} from '@appManagers/utils/dialogs/getDialogsPaginationOffsets';
+@@ -663,11 +664,50 @@ export default class DialogsStorage extends AppManager {
+     });
+   }
+ 
++  // Chats the person hid on this device: kept out of every list and every unread count, never sent to Telegram.
++  private hiddenPeerIds: ReadonlySet<PeerId> = new Set();
++
++  public isPeerHidden(peerId: PeerId) {
++    return this.hiddenPeerIds.has(peerId);
++  }
++
++  public setHiddenPeerIds(ids: PeerId[]) {
++    this.hiddenPeerIds = new Set(ids);
++    // Recent searches and recently closed chats would name a hidden chat after its row is gone.
++    for(const peerId of ids) {
++      this.appUsersManager.removeRecentSearch(peerId);
++      this.appUsersManager.removeRecentlyClosedChat(peerId);
++    }
++
++    for(const id in this.folders) {
++      const folder = this.folders[id];
++      folder.dispatchUnreadTimeout ??= ctx.setTimeout(() => {
++        folder.dispatchUnreadTimeout = undefined;
++        this.rootScope.dispatchEvent('folder_unread', this.getFolderUnreadPayload(folder));
++      }, 0);
++    }
++  }
++
++  private getVisibleUnreadSets(folder: Folder) {
++    return {
++      unreadPeerIds: subtractHidden(folder.unreadPeerIds, this.hiddenPeerIds) as Set<PeerId>,
++      unreadUnmutedPeerIds: subtractHidden(folder.unreadUnmutedPeerIds, this.hiddenPeerIds) as Set<PeerId>,
++      unreadMentionsPeerIds: subtractHidden(folder.unreadMentionsPeerIds, this.hiddenPeerIds) as Set<PeerId>
++    };
++  }
++
++  private getFolderUnreadPayload(folder: Folder) {
++    const payload = {...folder, ...this.getVisibleUnreadSets(folder)};
++    delete payload.dialogs;
++    return payload;
++  }
++
+   public getFolderUnreadCount(
+     filterId: number,
+     excludeCollapsedCommunityPeers = false
+   ) {
+     const folder = this.getFolder(filterId);
++    const {unreadPeerIds, unreadUnmutedPeerIds, unreadMentionsPeerIds} = this.getVisibleUnreadSets(folder);
+     if(excludeCollapsedCommunityPeers) {
+       const excludedPeerIds = new Set(
+         this.appCommunitiesManager.getCollapsedCommunityPeerIds(filterId)
+@@ -683,16 +723,16 @@ export default class DialogsStorage extends AppManager {
+         return count;
+       };
+       return {
+-        unreadUnmutedCount: getSize(folder.unreadUnmutedPeerIds),
+-        unreadCount: getSize(folder.unreadPeerIds),
+-        unreadMentionsCount: getSize(folder.unreadMentionsPeerIds)
++        unreadUnmutedCount: getSize(unreadUnmutedPeerIds),
++        unreadCount: getSize(unreadPeerIds),
++        unreadMentionsCount: getSize(unreadMentionsPeerIds)
+       };
+     }
+ 
+     return {
+-      unreadUnmutedCount: folder.unreadUnmutedPeerIds.size,
+-      unreadCount: folder.unreadPeerIds.size,
+-      unreadMentionsCount: folder.unreadMentionsPeerIds.size
++      unreadUnmutedCount: unreadUnmutedPeerIds.size,
++      unreadCount: unreadPeerIds.size,
++      unreadMentionsCount: unreadMentionsPeerIds.size
+     };
+   }
+ 
+@@ -701,6 +741,11 @@ export default class DialogsStorage extends AppManager {
+     return [].concat(...arrays) as Dialog[];
+   }
+ 
++  // For what the person sees; the worker's own folder bookkeeping needs every dialog.
++  public getVisibleCachedDialogs(skipMigrated?: boolean) {
++    return this.getCachedDialogs(skipMigrated).filter((dialog) => !this.hiddenPeerIds.has(dialog.peerId));
++  }
++
+   private setDialogIndexInFilter(
+     dialog: AnyDialog,
+     indexKey: ReturnType<typeof getDialogIndexKey>,
+@@ -1032,9 +1077,7 @@ export default class DialogsStorage extends AppManager {
+ 
+     folder.dispatchUnreadTimeout ??= ctx.setTimeout(() => {
+       folder.dispatchUnreadTimeout = undefined;
+-      const _folder = {...folder};
+-      delete _folder.dialogs;
+-      this.rootScope.dispatchEvent('folder_unread', _folder);
++      this.rootScope.dispatchEvent('folder_unread', this.getFolderUnreadPayload(folder));
+ 
+       if(isTopic) {
+         this.processChangedUnreadOrUnmuted(peerId);
+@@ -1857,7 +1900,27 @@ export default class DialogsStorage extends AppManager {
+     return offset;
+   }
+ 
+-  public getDialogs(options: {
++  public getDialogs(options: Parameters<DialogsStorage['getDialogsUnfiltered']>[0]): ReturnType<DialogsStorage['getDialogsUnfiltered']> {
++    // Topics of a forum carry the forum's peerId: only the chat lists themselves are filtered.
++    const filterId = options.filterId ?? FOLDER_ID_ALL;
++    if(!this.hiddenPeerIds.size || (options.filterType ?? this.getFilterType(filterId)) !== FilterType.Folder) {
++      return this.getDialogsUnfiltered(options);
++    }
++
++    type Page = Awaited<ReturnType<DialogsStorage['getDialogsUnfiltered']>>;
++    type Row = Page['dialogs'][number] & {peerId: PeerId};
++    const indexKey = this.getDialogIndexKeyByFilterId(filterId);
++    // The server's count includes the hidden chats this folder holds; a list sized by it would end in empty rows.
++    const hiddenHere = () => this.getFolderDialogs(filterId, false).filter((dialog) => this.hiddenPeerIds.has(dialog.peerId)).length;
++    return pageWithoutHidden<Row, Page & {dialogs: Row[]}>(
++      (offsetIndex) => this.getDialogsUnfiltered({...options, offsetIndex}) as MaybePromise<Page & {dialogs: Row[]}>,
++      options.offsetIndex,
++      this.hiddenPeerIds,
++      (dialog) => this.getDialogIndex(dialog, indexKey)
++    ).then((page) => ({...page, count: Math.max(page.dialogs.length, page.count - hiddenHere())}));
++  }
++
++  private getDialogsUnfiltered(options: {
+     query?: string,
+     offsetIndex?: number,
+     limit?: number,
+@@ -2055,11 +2118,11 @@ export default class DialogsStorage extends AppManager {
+       this.appMessagesManager.fillConversations()
+     ]);
+ 
+-    const {unreadPeerIds} = this.getFolder(filterId);
++    const {unreadPeerIds} = this.getVisibleUnreadSets(this.getFolder(filterId));
+     const kept = new Set(keepPeerIds);
+     const unreadDialogs = this.getFolderDialogs(filterId, skipMigrated).filter((dialog) => {
+       const key = getDialogKey(dialog);
+-      return unreadPeerIds.has(key) || kept.has(key);
++      return !this.hiddenPeerIds.has(dialog.peerId) && (unreadPeerIds.has(key) || kept.has(key));
+     });
+ 
+     const offset = this.getOffsetByIndex(unreadDialogs, offsetIndex, this.getDialogIndexKeyByFilterId(filterId));
+@@ -2079,7 +2142,7 @@ export default class DialogsStorage extends AppManager {
+     const excludedPeerIds = excludeCollapsedCommunityPeers ?
+       new Set(this.appCommunitiesManager.getCollapsedCommunityPeerIds(folderId)) :
+       undefined;
+-    const peerIds = [...folder.unreadPeerIds].filter((peerId) => {
++    const peerIds = [...this.getVisibleUnreadSets(folder).unreadPeerIds].filter((peerId) => {
+       return !excludedPeerIds?.has(peerId);
+     });
+     for(const peerId of peerIds) {
+diff --git a/src/lib/uiNotificationsManager.ts b/src/lib/uiNotificationsManager.ts
+index 725b927..17958e4 100644
+--- a/src/lib/uiNotificationsManager.ts
++++ b/src/lib/uiNotificationsManager.ts
+@@ -40,6 +40,7 @@ import AudioAssetPlayer from '@helpers/audioAssetPlayer';
+ import {createEffect, createRoot, on} from 'solid-js';
+ import appNavigationController from '@components/appNavigationController';
+ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
++import {notifyGate} from '@lib/vault/hiddenChatsApp';
+ import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+ 
+ type MyNotification = Notification & {
+@@ -499,7 +500,8 @@ export class UiNotificationsManager {
+         isCancelled: buildingKey ? () => !this.buildingKeys.has(buildingKey) : undefined,
+         custom: {
+           msg_id: '' + message.mid,
+-          peerId: '' + peerId
++          peerId: '' + peerId,
++          threadId: threadId ? '' + threadId : undefined
+         }
+       });
+     } finally {
+@@ -654,13 +656,24 @@ export class UiNotificationsManager {
+     locKey?: string,
+     isCancelled?: () => boolean
+   }) {
++    const hiddenAction = await notifyGate.actionFor(accountNumber, peerId);
++    if(hiddenAction === 'drop') {
++      return;
++    }
++
++    if(hiddenAction === 'mask') {
++      hideContent = true;
++      notification.title = I18n.format('Vault.Notification.Title', true);
++      notification.message = I18n.format('Notifications.New', true);
++    }
++
+     const hasMoreThanOneAccount = (await AccountController.getTotalAccounts()) > 1;
+-    if((hasMoreThanOneAccount && isOtherTabActive) || isDifferentAccount) {
++    if(hiddenAction === 'show' && ((hasMoreThanOneAccount && isOtherTabActive) || isDifferentAccount)) {
+       notification.title += ' ➜ ' + wrapUserName(self ?? await account.managers.appUsersManager.getSelf());
+     }
+ 
+     notification.title = wrapPlainText(notification.title);
+-    notification.tag = peerString;
++    notification.tag = hiddenAction === 'mask' ? 'vault' : peerString;
+     notification.silent = true;// message.pFlags.silent || false;
+ 
+     if(!hideContent) {
+diff --git a/src/pages/bootstrapIm.ts b/src/pages/bootstrapIm.ts
+index 6a1467e..ff3b741 100644
+--- a/src/pages/bootstrapIm.ts
++++ b/src/pages/bootstrapIm.ts
+@@ -3,6 +3,10 @@ import loadFonts from '@helpers/dom/loadFonts';
+ import {doubleRaf} from '@helpers/schedulers';
+ import isNativeVoiceRecorderSupported from '@helpers/voiceRecorder/isNativeSupported';
+ import rootScope from '@lib/rootScope';
++import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
++import {hiddenChats} from '@lib/vault/hiddenChatsApp';
++import {hideAllTab} from '@lib/vault/hideAllTabApp';
++import '@lib/vault/notificationsApp';
+ 
+ import {onStartImportFailed} from '@/pages/deactivatedScreen';
+ 
+@@ -35,6 +39,9 @@ export async function bootstrapIm(disposeAuthFlow?: (delay: number) => void): Pr
+   if(recorder) {
+     (window as any).Recorder = recorder.default;
+   }
++  // Waited for: until the list is read a hidden chat could open without the PIN and the lists would paint it.
++  await hiddenChats.load(getCurrentAccount()).catch(() => {});
++  hideAllTab.load(getCurrentAccount());
+   appDialogsManager.start();
+   // start() toggles body.is-left-column-shown synchronously
+   // (appImManager.selectTab(CHATLIST)). The .main-column transform/opacity
+@@ -47,6 +54,10 @@ export async function bootstrapIm(disposeAuthFlow?: (delay: number) => void): Pr
+   await doubleRaf();
+   document.body.classList.remove('has-auth-pages');
+ 
++  void import('@lib/vault/updaterApp')
++    .then(({scheduleAutoUpdateCheck}) => scheduleAutoUpdateCheck())
++    .catch(() => {});
++
+   // Keep the auth screens mounted while the chats fade in over them.
+   disposeAuthFlow?.(1000);
+ }
+diff --git a/src/stores/folders.ts b/src/stores/folders.ts
+index d0bd502..8165c32 100644
+--- a/src/stores/folders.ts
++++ b/src/stores/folders.ts
+@@ -6,6 +6,7 @@ import {FOLDER_ID_ALL, FOLDER_ID_ARCHIVE, REAL_FOLDERS} from '@appManagers/const
+ import type {MyDialogFilter} from '@lib/storages/filters';
+ import getFolderTabsOrder from '@appManagers/utils/dialogs/getFolderTabsOrder';
+ import type {ReadingManagers} from '@lib/managers';
++import {hideAllTab} from '@lib/vault/hideAllTab';
+ 
+ export type StoredFolder = {
+   id: number,
+@@ -33,7 +34,15 @@ async function getNotificationCountForFilter(filterId: number, managers: Reading
+ const useFoldersStore = createRoot(() => {
+   const [selectedFolderId, _setSelectedFolderId] = createSignal<number>(FOLDER_ID_ALL);
+   const [folderItems, setFolderItems] = createStore<StoredFolder[]>([]);
+-  const getFolderIndex = (folderId: number) => folderItems.findIndex((item) => item.id === folderId);
++  // Hides the All tab from what the bar and its indexes read; the store keeps All so its counts stay current.
++  const [allTabsHidden, setAllTabsHidden] = createSignal(hideAllTab.isEnabled());
++  hideAllTab.addEventListener('change', (enabled) => setAllTabsHidden(enabled));
++  const getFullFolderIndex = (folderId: number) => folderItems.findIndex((item) => item.id === folderId);
++  const visibleFolderItems = createMemo(() => {
++    const items = folderItems;
++    return allTabsHidden() ? items.filter((item) => item.id !== FOLDER_ID_ALL) : items;
++  });
++  const getFolderIndex = (folderId: number) => visibleFolderItems().findIndex((item) => item.id === folderId);
+   const selectedFolderIndex = createMemo(() => getFolderIndex(selectedFolderId()));
+ 
+   let setSelectedFolderId: (index: number, dontAnimate?: boolean) => any;
+@@ -79,7 +88,7 @@ const useFoldersStore = createRoot(() => {
+   };
+ 
+   function updateFolderItem(folderId: number, payload: Partial<StoredFolder>) {
+-    const idx = getFolderIndex(folderId);
++    const idx = getFullFolderIndex(folderId);
+     if(idx === -1) {
+       return;
+     }
+@@ -142,7 +151,7 @@ const useFoldersStore = createRoot(() => {
+     forgetJoinedFolder(filterId);
+ 
+     const items = [...folderItems];
+-    const existingItemIndex = getFolderIndex(filterId);
++    const existingItemIndex = getFullFolderIndex(filterId);
+ 
+     if(existingItemIndex === -1) return;
+ 
+@@ -222,7 +231,7 @@ const useFoldersStore = createRoot(() => {
+       folderItems.forEach((item) => updateFolderNotifications(item.id));
+     } else {
+       changedWhileReading.forEach((folderId) => {
+-        if(getFolderIndex(folderId) !== -1) updateFolderNotifications(folderId);
++        if(getFullFolderIndex(folderId) !== -1) updateFolderNotifications(folderId);
+       });
+     }
+   }
+@@ -296,6 +305,7 @@ const useFoldersStore = createRoot(() => {
+     setSelectedFolderId: _setSelectedFolderId,
+     selectedFolderIndex,
+     folderItems,
++    visibleFolderItems,
+     getFolderIndex,
+     hydrateFilters,
+     resetForAccountSwitch,

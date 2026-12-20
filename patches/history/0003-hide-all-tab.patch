@@ -1,0 +1,391 @@
+diff --git a/src/stores/folders.ts b/src/stores/folders.ts
+index d0bd502..8165c32 100644
+--- a/src/stores/folders.ts
++++ b/src/stores/folders.ts
+@@ -6,6 +6,7 @@ import {FOLDER_ID_ALL, FOLDER_ID_ARCHIVE, REAL_FOLDERS} from '@appManagers/const
+ import type {MyDialogFilter} from '@lib/storages/filters';
+ import getFolderTabsOrder from '@appManagers/utils/dialogs/getFolderTabsOrder';
+ import type {ReadingManagers} from '@lib/managers';
++import {hideAllTab} from '@lib/vault/hideAllTab';
+ 
+ export type StoredFolder = {
+   id: number,
+@@ -33,7 +34,15 @@ async function getNotificationCountForFilter(filterId: number, managers: Reading
+ const useFoldersStore = createRoot(() => {
+   const [selectedFolderId, _setSelectedFolderId] = createSignal<number>(FOLDER_ID_ALL);
+   const [folderItems, setFolderItems] = createStore<StoredFolder[]>([]);
+-  const getFolderIndex = (folderId: number) => folderItems.findIndex((item) => item.id === folderId);
++  // Hides the All tab from what the bar and its indexes read; the store keeps All so its counts stay current.
++  const [allTabsHidden, setAllTabsHidden] = createSignal(hideAllTab.isEnabled());
++  hideAllTab.addEventListener('change', (enabled) => setAllTabsHidden(enabled));
++  const getFullFolderIndex = (folderId: number) => folderItems.findIndex((item) => item.id === folderId);
++  const visibleFolderItems = createMemo(() => {
++    const items = folderItems;
++    return allTabsHidden() ? items.filter((item) => item.id !== FOLDER_ID_ALL) : items;
++  });
++  const getFolderIndex = (folderId: number) => visibleFolderItems().findIndex((item) => item.id === folderId);
+   const selectedFolderIndex = createMemo(() => getFolderIndex(selectedFolderId()));
+ 
+   let setSelectedFolderId: (index: number, dontAnimate?: boolean) => any;
+@@ -79,7 +88,7 @@ const useFoldersStore = createRoot(() => {
+   };
+ 
+   function updateFolderItem(folderId: number, payload: Partial<StoredFolder>) {
+-    const idx = getFolderIndex(folderId);
++    const idx = getFullFolderIndex(folderId);
+     if(idx === -1) {
+       return;
+     }
+@@ -142,7 +151,7 @@ const useFoldersStore = createRoot(() => {
+     forgetJoinedFolder(filterId);
+ 
+     const items = [...folderItems];
+-    const existingItemIndex = getFolderIndex(filterId);
++    const existingItemIndex = getFullFolderIndex(filterId);
+ 
+     if(existingItemIndex === -1) return;
+ 
+@@ -222,7 +231,7 @@ const useFoldersStore = createRoot(() => {
+       folderItems.forEach((item) => updateFolderNotifications(item.id));
+     } else {
+       changedWhileReading.forEach((folderId) => {
+-        if(getFolderIndex(folderId) !== -1) updateFolderNotifications(folderId);
++        if(getFullFolderIndex(folderId) !== -1) updateFolderNotifications(folderId);
+       });
+     }
+   }
+@@ -296,6 +305,7 @@ const useFoldersStore = createRoot(() => {
+     setSelectedFolderId: _setSelectedFolderId,
+     selectedFolderIndex,
+     folderItems,
++    visibleFolderItems,
+     getFolderIndex,
+     hydrateFilters,
+     resetForAccountSwitch,
+diff --git a/src/components/foldersTabs.tsx b/src/components/foldersTabs.tsx
+index 9d1cd51..1559dda 100644
+--- a/src/components/foldersTabs.tsx
++++ b/src/components/foldersTabs.tsx
+@@ -11,9 +11,9 @@ export default function FoldersTabs(props: {
+   menuProps?: Partial<Parameters<typeof Tabs.Menu>[0]>,
+   gradientProps?: Parameters<typeof Tabs.MenuGradient>[0]
+ }) {
+-  const {folderItems} = useFolders();
++  const {visibleFolderItems} = useFolders();
+ 
+-  const Tab = (item: typeof folderItems[0]) => {
++  const Tab = (item: ReturnType<typeof visibleFolderItems>[number]) => {
+     const title = () => {
+       if(item.id === FOLDER_ID_ALL) {
+         return i18n('FilterAllChatsShort');
+@@ -44,7 +44,7 @@ export default function FoldersTabs(props: {
+       {props.gradientProps && <Tabs.MenuGradient {...props.gradientProps} />}
+       <Tabs.MenuScrollable {...(props.scrollableProps || {})}>
+         <Tabs.Menu {...(props.menuProps || {})}>
+-          <For each={folderItems}>{Tab}</For>
++          <For each={visibleFolderItems()}>{Tab}</For>
+         </Tabs.Menu>
+       </Tabs.MenuScrollable>
+     </Tabs>
+diff --git a/src/lib/appDialogsManager.ts b/src/lib/appDialogsManager.ts
+index b192179..d1689cd 100644
+--- a/src/lib/appDialogsManager.ts
++++ b/src/lib/appDialogsManager.ts
+@@ -142,6 +142,7 @@ import forgetSettledRequest from '@helpers/forgetSettledRequest';
+ import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+ import {getManagersSession, isSessionLeaving} from '@lib/accounts/getCurrentAccount';
+ import getFolderTabsOrder from '@appManagers/utils/dialogs/getFolderTabsOrder';
++import {hideAllTab} from '@lib/vault/hideAllTab';
+ 
+ const MIN_DIALOGS_WITHOUT_CONTACTS = 10;
+ 
+@@ -280,6 +281,9 @@ export class AppDialogsManager {
+   private foldersOverlay: HTMLElement;
+ 
+   private lazyLoadQueue: LazyLoadQueue;
++  private hideAllEmptyPlaceholder: HTMLElement;
++  // A folder switch made because the All tab was hidden keeps the sidebar's open tabs in place.
++  private keepSidebarOnPick = false;
+ 
+   public start() {
+     const managers = this.managers = getProxiedManagers();
+@@ -331,7 +335,7 @@ export class AppDialogsManager {
+           const newIndex = clamp(
+             xDiff < 0 ? prevIndex + 1 : prevIndex - 1,
+             0,
+-            folders.folderItems.length - 1
++            folders.visibleFolderItems().length - 1
+           );
+           folders.onClick()(newIndex);
+         },
+@@ -512,6 +516,11 @@ export class AppDialogsManager {
+   }
+ 
+   private destroyFilter(filterId: number) {
++    if(filterId === FOLDER_ID_ALL && this.hideAllEmptyPlaceholder) {
++      this.hideAllEmptyPlaceholder.remove();
++      this.hideAllEmptyPlaceholder = undefined;
++    }
++
+     const elements = this.filtersRendered[filterId];
+     elements.topNotification?.dispose();
+     elements.container.remove();
+@@ -562,13 +571,19 @@ export class AppDialogsManager {
+   }
+ 
+   private async pickFolder(index: number) {
+-    const {setSelectedFolderId, onClick, folderItems} = useFolders();
+-    const hadTab = !!folderItems[index];
++    const {setSelectedFolderId, onClick, visibleFolderItems} = useFolders();
++    const hadTab = !!visibleFolderItems()[index];
++    const keepSidebar = this.keepSidebarOnPick;
+     // the folder at that place: its tab, or, before the tabs come, for the start's own pick its first folder, if it is
+-    // still there (any other pick then is of All: the open folder removed, the folder limit lowered)
+-    const folderAt = () => folderItems[index]?.filter.id ?? (
+-      !index && this.filterId === -1 && this.filtersRendered[this.startFolderId] ? this.startFolderId : FOLDER_ID_ALL
+-    );
++    // still there (any other pick then is of the first tab shown, or All when none is)
++    const folderAt = () => {
++      const items = visibleFolderItems();
++      return items[index]?.filter.id ?? (
++        !index && this.filterId === -1 && this.filtersRendered[this.startFolderId] ?
++          this.startFolderId :
++          items[0]?.id ?? FOLDER_ID_ALL
++      );
++    };
+     let id = folderAt();
+     const wasFilterId = this.filterId;
+     const startPick = this.startPick;
+@@ -582,7 +597,7 @@ export class AppDialogsManager {
+     // the first folder's is open as it is. A pick of a start (the start's own, or one made while the start has no folder
+     // open) is of that start: one replaced while it waited changes nothing (`startAttempt`)
+     const start = startPick ? startPick.start : wasFilterId === -1 ? this.startAttempt : undefined;
+-    const canOpen = await this.canOpenFolder(id, isMarking);
++    const canOpen = keepSidebar ? true : await this.canOpenFolder(id, isMarking);
+     if(start && !this.isStartCurrent(start)) {
+       return false;
+     }
+@@ -590,7 +605,7 @@ export class AppDialogsManager {
+     // the start's pick that waited (a tab of the sidebar asked about its unsaved edits) while the folders' tabs came: the
+     // folder now at its place is the one opened (the start's gate waits for it) and its tab is marked, as the start marks
+     // it for a pick that did not wait (`onStateLoaded`)
+-    const tabCameMeanwhile = !hadTab && !!start && this.filterId === -1 && !!folderItems[index];
++    const tabCameMeanwhile = !hadTab && !!start && this.filterId === -1 && !!visibleFolderItems()[index];
+     if(!hadTab) {
+       id = folderAt();
+     }
+@@ -639,7 +654,7 @@ export class AppDialogsManager {
+     const promise = this.setFilterIdAndChangeTab(id);
+     // no tab to pick yet (the list comes before the folders' tabs, `onStateLoaded`): the slider is handed the list itself,
+     // so that it is the one to put it away when another is picked
+-    if(!folderItems[index] || tabCameMeanwhile) {
++    if(!visibleFolderItems()[index] || tabCameMeanwhile) {
+       this.showFolderWithoutTab(id);
+     }
+ 
+@@ -658,10 +673,10 @@ export class AppDialogsManager {
+    * stays the one the next pick puts away
+    */
+   private pickForStart(start: AppDialogsManager['startAttempt'], index: number, marking?: boolean) {
+-    const {onClick, folderItems} = useFolders();
++    const {onClick, visibleFolderItems} = useFolders();
+     if(
+       marking &&
+-      untrack(() => folderItems[index]?.id) === this.filterId &&
++      untrack(() => visibleFolderItems()[index]?.id) === this.filterId &&
+       !this.folders.menu?.children[index]?.classList.contains('active')
+     ) {
+       this.foldersSlider.setFrom(undefined);
+@@ -683,6 +698,62 @@ export class AppDialogsManager {
+     this.foldersSlider.showInstantly(this.filtersRendered[filterId]?.container);
+   }
+ 
++  // With the All tab hidden, All is no folder to stay on: its tab is gone, so the first tab left opens instead,
++  // and with no other tab the list shows a neutral empty screen.
++  private onHideAllTabChange() {
++    if(!this.xd || this.filterId === -1) {
++      return;
++    }
++
++    const {visibleFolderItems, onClick} = useFolders();
++    if(hideAllTab.isEnabled() && this.filterId === FOLDER_ID_ALL && visibleFolderItems().length) {
++      const click = onClick();
++      if(click) {
++        // The All list comes off the DOM and its place in the tabs goes to another folder: nothing to slide from.
++        this.foldersSlider?.setFrom(undefined);
++        this.keepSidebarOnPick = true;
++        try {
++          untrack(() => click(0, false));
++        } finally {
++          this.keepSidebarOnPick = false;
++        }
++      }
++    }
++
++    this.updateHideAllEmptyState();
++  }
++
++  private updateHideAllEmptyState() {
++    const hidden = hideAllTab.isEnabled();
++    const {visibleFolderItems, folderItems} = useFolders();
++    const allRendered = this.filtersRendered[FOLDER_ID_ALL];
++
++    // Off the DOM while hidden: the tabs left and the folder lists must share their indexes.
++    if(allRendered) {
++      const container = allRendered.container;
++      if(hidden) {
++        if(container.parentElement) container.remove();
++      } else if(!container.parentElement) {
++        const allItem = folderItems.find((item) => item.id === FOLDER_ID_ALL);
++        positionElementByIndex(container, this.folders.container, allItem?.filter.localId ?? 0);
++      }
++    }
++
++    if(hidden && !visibleFolderItems().length) {
++      if(!this.hideAllEmptyPlaceholder || !this.hideAllEmptyPlaceholder.isConnected) {
++        const placeholder = this.generateEmptyPlaceholder({
++          title: 'Vault.HideAllTab.Empty',
++          classNameType: 'hide-all'
++        });
++        this.hideAllEmptyPlaceholder = placeholder.container;
++        this.folders.container.append(this.hideAllEmptyPlaceholder);
++      }
++    } else if(this.hideAllEmptyPlaceholder) {
++      this.hideAllEmptyPlaceholder.remove();
++      this.hideAllEmptyPlaceholder = undefined;
++    }
++  }
++
+   /** A chat read while only unread ones are shown stays until the list is built again */
+   public async setUnreadOnly(value: boolean, filterId = this.filterId) {
+     const [unreadOnly, setUnreadOnly] = useChatListUnreadOnly();
+@@ -948,6 +1019,8 @@ export class AppDialogsManager {
+   }
+ 
+   private initListeners() {
++    hideAllTab.addEventListener('change', () => this.onHideAllTabChange());
++
+     rootScope.addEventListener('folder_unread', (folder) => {
+       if(folder.id < 0 && this.xd) {
+         const managers = bindManagersToSession(this.managers);
+@@ -1012,6 +1085,8 @@ export class AppDialogsManager {
+         if(!this.filtersRendered[filter.id]) {
+           this.addFilter(filter);
+         }
++
++        this.onHideAllTabChange();
+       });
+     });
+ 
+@@ -1028,11 +1103,17 @@ export class AppDialogsManager {
+       }, {defer: true}));
+     });
+ 
++    createRoot(() => {
++      const {visibleFolderItems} = useFolders();
++      createEffect(on(visibleFolderItems, () => this.onHideAllTabChange(), {defer: true}));
++    });
++
+     rootScope.addEventListener('filter_delete', (filter) => {
+       if(!this.filtersRendered[filter.id]) return;
+ 
+       this.destroyFilter(filter.id);
+       this.onFiltersLengthChange();
++      this.onHideAllTabChange();
+     });
+ 
+     rootScope.addEventListener('filter_order', async(order) => {
+@@ -1057,7 +1138,9 @@ export class AppDialogsManager {
+ 
+         this.xds[filterId].setIndexKey(indexKey);
+ 
+-        positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId);
++        if(!(filterId === FOLDER_ID_ALL && hideAllTab.isEnabled())) {
++          positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId);
++        }
+       });
+     });
+   }
+@@ -1161,7 +1244,8 @@ export class AppDialogsManager {
+     this.isFirstDialogsLoad = true;
+     // the first folder's list - All's, or that of a folder put before it - is the one shown, at once: its tab is not
+     // there to be picked yet, so the list goes on screen by itself, and the tab is marked once it comes
+-    const firstFolder = haveFilters ? getFolderTabsOrder(filtersArr)[0] : undefined;
++    const folderTabs = haveFilters ? getFolderTabsOrder(filtersArr) : [];
++    const firstFolder = folderTabs.find((filter) => !(hideAllTab.isEnabled() && filter.id === FOLDER_ID_ALL));
+     const startFolderId = this.startFolderId = this.filtersRendered[firstFolder?.id] ? firstFolder.id : FOLDER_ID_ALL;
+     gate && this.xds[startFolderId].placeholderUntilShown(gate.shown, () => this.listGate === gate);
+     this.filterIdBeforeStart = this.filterId;
+@@ -1184,11 +1268,11 @@ export class AppDialogsManager {
+ 
+     // the tabs are there now: the first is picked, as it was before the list came first. The one whose list is shown is
+     // only marked as the open one: its list is on screen already, so the slider, to mark it, is told of no list on screen
+-    const {selectedFolderId, folderItems, getFolderIndex} = useFolders();
++    const {selectedFolderId, visibleFolderItems, getFolderIndex} = useFolders();
+     const openedFolderId = this.filtersRendered[startFolderId] ? startFolderId : FOLDER_ID_ALL;
+     this.startFolderId = undefined;
+     if(foldersUnknown) {
+-      gate.folderId = untrack(() => folderItems[0]?.id) ?? FOLDER_ID_ALL;
++      gate.folderId = untrack(() => visibleFolderItems()[0]?.id) ?? FOLDER_ID_ALL;
+       if(this.filterId === gate.folderId) {
+         this.liftListGate(gate);
+       }
+@@ -1202,7 +1286,7 @@ export class AppDialogsManager {
+       // none, opens it as well: `pickFolder`). Nothing to slide from: the list shown is gone
+       const allIndex = untrack(() => getFolderIndex(FOLDER_ID_ALL));
+       this.foldersSlider.setFrom(undefined);
+-      this.pickForStart(start, allIndex === -1 ? untrack(() => folderItems.length) : allIndex);
++      this.pickForStart(start, allIndex === -1 ? untrack(() => visibleFolderItems().length) : allIndex);
+     }
+ 
+     managers.filtersStorage.syncDialogFilters();
+@@ -1212,6 +1296,8 @@ export class AppDialogsManager {
+       return;
+     }
+ 
++    this.updateHideAllEmptyState();
++
+     managers.appNotificationsManager.getNotifyPeerTypeSettings();
+ 
+     managers.appMessagesManager.fillConversations();
+@@ -1321,6 +1407,7 @@ export class AppDialogsManager {
+       });
+     }
+ 
++    this.updateHideAllEmptyState();
+     return promise;
+   };
+ 
+diff --git a/src/lang.ts b/src/lang.ts
+index 00e1a29..6d459df 100644
+--- a/src/lang.ts
++++ b/src/lang.ts
+@@ -6116,6 +6116,8 @@ const lang = {
+   'Vault.Reset.Done': 'Hidden Chats were reset. Your chats are visible again.',
+   'Vault.Notification.Title': 'Tele Messenger',
+   'Vault.Notify': 'Notifications of hidden chats',
++  'Vault.HideAllTab': 'Hide the All tab',
++  'Vault.HideAllTab.Empty': 'No chats yet',
+   'Vault.Capture': 'Hide from screenshots and recordings',
+   'Vault.Notify.Silent': 'None',
+   'Vault.Notify.Masked': 'New message only',
+diff --git a/src/pages/bootstrapIm.ts b/src/pages/bootstrapIm.ts
+index 04bef3c..3d45cb5 100644
+--- a/src/pages/bootstrapIm.ts
++++ b/src/pages/bootstrapIm.ts
+@@ -5,6 +5,7 @@ import isNativeVoiceRecorderSupported from '@helpers/voiceRecorder/isNativeSuppo
+ import rootScope from '@lib/rootScope';
+ import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
+ import {hiddenChats} from '@lib/vault/hiddenChatsApp';
++import {hideAllTab} from '@lib/vault/hideAllTabApp';
+ 
+ import {onStartImportFailed} from '@/pages/deactivatedScreen';
+ 
+@@ -39,6 +40,7 @@ export async function bootstrapIm(disposeAuthFlow?: (delay: number) => void): Pr
+   }
+   // Waited for: until the list is read a hidden chat could open without the PIN and the lists would paint it.
+   await hiddenChats.load(getCurrentAccount()).catch(() => {});
++  hideAllTab.load(getCurrentAccount());
+   appDialogsManager.start();
+   // start() toggles body.is-left-column-shown synchronously
+   // (appImManager.selectTab(CHATLIST)). The .main-column transform/opacity

@@ -1,0 +1,49 @@
+diff --git a/src/components/chat/topbar.ts b/src/components/chat/topbar.ts
+index 8e4a134..e7852ff 100644
+--- a/src/components/chat/topbar.ts
++++ b/src/components/chat/topbar.ts
+@@ -810,6 +810,13 @@ export default class ChatTopbar {
+         showPeerReport(this.peerId);
+       },
+       verify: this.verifyIfCanReportChat
++    }, {
++      icon: 'download',
++      text: 'ExportChat.Menu',
++      onClick: () => {
++        import('@lib/chatExport/exportChatApp').then(({startChatExport}) => startChatExport(this.peerId));
++      },
++      verify: () => this.chat.type === ChatType.Chat && !this.chat.threadId && !this.chat.monoforumThreadId
+     }, {
+       icon: 'message_crossed',
+       text: 'ClearHistory',
+diff --git a/src/components/dialogsContextMenu.ts b/src/components/dialogsContextMenu.ts
+index 7efd522..e71fd6a 100644
+--- a/src/components/dialogsContextMenu.ts
++++ b/src/components/dialogsContextMenu.ts
+@@ -454,6 +454,14 @@ export default class DialogsContextMenu {
+       text: 'DeleteFromRecent',
+       onClick: () => this.managers.appUsersManager.removeRecentSearch(this.peerId),
+       verify: () => !!this.options.recentSearch
++    }, {
++      icon: 'download',
++      text: 'ExportChat.Menu',
++      onClick: () => {
++        const peerId = this.peerId;
++        import('@lib/chatExport/exportChatApp').then(({startChatExport}) => startChatExport(peerId));
++      },
++      verify: () => isDialog(this.dialog) && !this.threadId && !this.monoforumParentPeerId
+     }, {
+       icon: 'message_crossed',
+       text: 'ClearHistory',
+diff --git a/src/lang.ts b/src/lang.ts
+index 8197793..5497bde 100644
+--- a/src/lang.ts
++++ b/src/lang.ts
+@@ -6123,6 +6123,7 @@ const lang = {
+   'Vault.Chats.Title': 'Hidden Chats',
+   'Vault.Chats.Empty': 'No hidden chats. To hide one, open its menu in the chat list and choose Hide Chat.',
+   'Vault.Hidden.Toast': 'Chat hidden. Find it under Hidden Chats in the main menu.',
++  'ExportChat.Menu': 'Ekspor Chat ke HTML',
+   'PasscodeLock.Item.Title': 'Passcode Lock',
+   'PasscodeLock.Item.On': 'On',
+   'PasscodeLock.Item.Off': 'Off',

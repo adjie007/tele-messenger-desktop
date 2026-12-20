@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Tele Messenger",
+  "version": "0.1.1",
+  "identifier": "com.telemessenger.desktop",
+  "build": {
+    "frontendDist": "../web-dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Tele Messenger",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 400,
+        "minHeight": 500,
+        "useHttpsScheme": true,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-background-networking --disable-component-update --disable-default-apps --disable-sync --disable-breakpad --metrics-recording-only --no-first-run --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --js-flags=--max-old-space-size=768"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://tauri.localhost blob: data: https://*.telegram.org wss://*.web.telegram.org wss://*.telegram.org https://*.t.me; frame-src 'self' blob: https://*.telegram.org https://t.me; object-src 'none'; base-uri 'self'; form-action 'self'",
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "../branding/generated/installer/header.bmp",
+        "sidebarImage": "../branding/generated/installer/sidebar.bmp",
+        "languages": [
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    },
+    "publisher": "Tele Messenger",
+    "shortDescription": "Unofficial Telegram client for desktop",
+    "copyright": "GPL-3.0-only. Based on Telegram Web K (morethanwords/tweb)."
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM4OEZBQURCQTE5NTUyRjcKUldUM1VwV2gyNnFQeUtOT3EweEtzRk8xVUpMVkU2YWpEZUhPWW1aUVlYSEZjM1dxRmUxZFFKalcK",
+      "endpoints": [
+        "https://github.com/adjie007/tele-messenger-desktop/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

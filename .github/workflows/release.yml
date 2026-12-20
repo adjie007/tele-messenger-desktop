@@ -1,0 +1,75 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.16.0
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Fetch pinned tweb
+        run: pnpm tweb:setup
+
+      - name: Use Telegram API credentials from secrets when set
+        shell: pwsh
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          if ($env:TELEGRAM_API_ID -and $env:TELEGRAM_API_HASH) {
+            $envFile = 'tweb/.env'
+            $content = Get-Content $envFile -Raw
+            $content = $content -replace 'VITE_API_ID=.*', "VITE_API_ID=$($env:TELEGRAM_API_ID)"
+            $content = $content -replace 'VITE_API_HASH=.*', "VITE_API_HASH=$($env:TELEGRAM_API_HASH)"
+            Set-Content -Path $envFile -Value $content -NoNewline
+          }
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir tweb install --frozen-lockfile
+
+      - name: Apply desktop overlay
+        run: pnpm tweb:apply
+
+      - name: Build web client
+        run: pnpm build:web
+
+      - name: Build and release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Tele Messenger v__VERSION__'
+          releaseBody: 'Windows installer and updater manifest for this release. Unsigned code: Windows SmartScreen may warn on first install.'
+          releaseDraft: false
+          prerelease: false
+          generateReleaseNotes: true
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
+          args: --bundles nsis

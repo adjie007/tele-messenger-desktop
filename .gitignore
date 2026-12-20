@@ -1,0 +1,10 @@
+node_modules/
+.commandcode/
+tweb/
+src-tauri/target/
+src-tauri/gen/
+web-dist/
+.env
+.env.*
+*.key
+*.pem

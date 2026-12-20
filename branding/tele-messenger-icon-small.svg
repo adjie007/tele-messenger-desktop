@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+  <!-- Varian untuk 16-32 px: gelembung lebih besar, huruf T lebih tebal, latar satu warna agar tetap terbaca -->
+  <rect width="108" height="108" rx="26" ry="26" fill="#0E8F82"/>
+  <path fill="#FFFFFF" d="M38,20 H70 A16,16 0 0 1 86,36 V60 A16,16 0 0 1 70,76 H50 L32,91 L35,75 A16,16 0 0 1 22,60 V36 A16,16 0 0 1 38,20 Z"/>
+  <path fill="#0B6B61" d="M40,30 H68 A4,4 0 0 1 72,34 V39 A4,4 0 0 1 68,43 H60 V62 A4,4 0 0 1 56,66 H52 A4,4 0 0 1 48,62 V43 H40 A4,4 0 0 1 36,39 V34 A4,4 0 0 1 40,30 Z"/>
+</svg>
