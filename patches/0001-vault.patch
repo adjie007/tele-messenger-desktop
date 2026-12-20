@@ -1,5 +1,5 @@
 diff --git a/scripts/import-graph.budget.json b/scripts/import-graph.budget.json
-index e112dd8..030a6e7 100644
+index e112dd800..030a6e7d4 100644
 --- a/scripts/import-graph.budget.json
 +++ b/scripts/import-graph.budget.json
 @@ -1,7 +1,7 @@
@@ -13,7 +13,7 @@ index e112dd8..030a6e7 100644
    "hotInWorkers": 0
  }
 diff --git a/src/components/appSearchSuper.ts b/src/components/appSearchSuper.ts
-index ba9abf8..970a200 100644
+index ba9abf8e2..970a200e8 100644
 --- a/src/components/appSearchSuper.ts
 +++ b/src/components/appSearchSuper.ts
 @@ -2771,7 +2771,7 @@ export default class AppSearchSuper {
@@ -26,7 +26,7 @@ index ba9abf8..970a200 100644
      const channelDialogs = channelDialogsWithUndefined.filter(Boolean);
  
 diff --git a/src/components/archiveDialog.tsx b/src/components/archiveDialog.tsx
-index 6d421a7..888b98a 100644
+index 6d421a710..888b98aba 100644
 --- a/src/components/archiveDialog.tsx
 +++ b/src/components/archiveDialog.tsx
 @@ -10,6 +10,7 @@ import {FOLDER_ID_ARCHIVE} from '@lib/appManagers/constants';
@@ -63,7 +63,7 @@ index 6d421a7..888b98a 100644
      listenerSetter.removeAll();
    });
 diff --git a/src/components/autonomousDialogList/dialogs.ts b/src/components/autonomousDialogList/dialogs.ts
-index 9ca7218..0de2efc 100644
+index 9ca7218a7..0de2efc4b 100644
 --- a/src/components/autonomousDialogList/dialogs.ts
 +++ b/src/components/autonomousDialogList/dialogs.ts
 @@ -37,6 +37,7 @@ import {usePeers} from '@stores/peers';
@@ -116,7 +116,7 @@ index 9ca7218..0de2efc 100644
      if(
        collapsedCommunityId &&
 diff --git a/src/components/chat/topbar.ts b/src/components/chat/topbar.ts
-index 34ff2e1..f8226aa 100644
+index 34ff2e116..f8226aad7 100644
 --- a/src/components/chat/topbar.ts
 +++ b/src/components/chat/topbar.ts
 @@ -810,6 +810,13 @@ export default class ChatTopbar {
@@ -134,7 +134,7 @@ index 34ff2e1..f8226aa 100644
        icon: 'message_crossed',
        text: 'ClearHistory',
 diff --git a/src/components/dialogsContextMenu.ts b/src/components/dialogsContextMenu.ts
-index 01da011..da2c52c 100644
+index 01da011ed..da2c52c98 100644
 --- a/src/components/dialogsContextMenu.ts
 +++ b/src/components/dialogsContextMenu.ts
 @@ -8,6 +8,10 @@ import {ButtonMenuItemOptionsVerifiable} from '@components/buttonMenu';
@@ -201,7 +201,7 @@ index 01da011..da2c52c 100644
      this.managers.appMessagesManager.editForumTopic({
        peerId: this.peerId,
 diff --git a/src/components/foldersTabs.tsx b/src/components/foldersTabs.tsx
-index 9d1cd51..1559dda 100644
+index 9d1cd511f..1559dda75 100644
 --- a/src/components/foldersTabs.tsx
 +++ b/src/components/foldersTabs.tsx
 @@ -11,9 +11,9 @@ export default function FoldersTabs(props: {
@@ -226,7 +226,7 @@ index 9d1cd51..1559dda 100644
        </Tabs.MenuScrollable>
      </Tabs>
 diff --git a/src/components/sidebarLeft/index.ts b/src/components/sidebarLeft/index.ts
-index 6075c26..45715fb 100644
+index 6075c2632..45715fb49 100644
 --- a/src/components/sidebarLeft/index.ts
 +++ b/src/components/sidebarLeft/index.ts
 @@ -58,6 +58,8 @@ import openClientPip, {closeClientPip, isClientPipOpen} from '@components/client
@@ -264,7 +264,7 @@ index 6075c26..45715fb 100644
        if(!this.searchSuper) return;
        let hasChannels = false;
 diff --git a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
-index 6ba9559..5872bff 100644
+index 6ba9559a7..5872bff1e 100644
 --- a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
 +++ b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
 @@ -237,6 +237,10 @@ const PrivacyAndSecurity: Component = () => {
@@ -279,7 +279,7 @@ index 6ba9559..5872bff 100644
                  if(twoFactorFrozen()) return;
                  setTwoFactorFrozen(true);
 diff --git a/src/components/sidebarLeft/tabs/settings.tsx b/src/components/sidebarLeft/tabs/settings.tsx
-index 321e317..85c7dbc 100644
+index 321e317fc..85c7dbcef 100644
 --- a/src/components/sidebarLeft/tabs/settings.tsx
 +++ b/src/components/sidebarLeft/tabs/settings.tsx
 @@ -442,6 +442,10 @@ const Settings = () => {
@@ -294,7 +294,7 @@ index 321e317..85c7dbc 100644
            <Row.Icon icon="faq_filled" />
            <Row.Title>{i18n('TelegramFaq')}</Row.Title>
 diff --git a/src/components/solidJsTabs/tabs.ts b/src/components/solidJsTabs/tabs.ts
-index df03dff..72518dc 100644
+index df03dffea..72518dcf9 100644
 --- a/src/components/solidJsTabs/tabs.ts
 +++ b/src/components/solidJsTabs/tabs.ts
 @@ -504,6 +504,18 @@ export const AppNewGroupTab =
@@ -317,7 +317,7 @@ index df03dff..72518dc 100644
    scaffoldSolidJSTabEventable({
      title: 'UserBio',
 diff --git a/src/lang.ts b/src/lang.ts
-index 7c2d06a..e31b27f 100644
+index 7c2d06ad1..e31b27ff9 100644
 --- a/src/lang.ts
 +++ b/src/lang.ts
 @@ -6084,6 +6084,58 @@ const lang = {
@@ -380,7 +380,7 @@ index 7c2d06a..e31b27f 100644
    'PasscodeLock.Item.On': 'On',
    'PasscodeLock.Item.Off': 'Off',
 diff --git a/src/lib/apiManagerProxy.ts b/src/lib/apiManagerProxy.ts
-index 5911949..a4654ac 100644
+index 5911949f0..a4654ac08 100644
 --- a/src/lib/apiManagerProxy.ts
 +++ b/src/lib/apiManagerProxy.ts
 @@ -56,6 +56,7 @@ import makeError from '@helpers/makeError';
@@ -412,7 +412,7 @@ index 5911949..a4654ac 100644
          });
          notification.onclick = () => {
 diff --git a/src/lib/appDialogsManager.ts b/src/lib/appDialogsManager.ts
-index b192179..d1689cd 100644
+index b1921793f..d1689cdb2 100644
 --- a/src/lib/appDialogsManager.ts
 +++ b/src/lib/appDialogsManager.ts
 @@ -142,6 +142,7 @@ import forgetSettledRequest from '@helpers/forgetSettledRequest';
@@ -681,7 +681,7 @@ index b192179..d1689cd 100644
    };
  
 diff --git a/src/lib/appImManager.ts b/src/lib/appImManager.ts
-index d25cbcf..1d0a284 100644
+index d25cbcf1e..1d0a284a7 100644
 --- a/src/lib/appImManager.ts
 +++ b/src/lib/appImManager.ts
 @@ -191,6 +191,7 @@ import showDatePickerPopup from '@components/popups/datePicker';
@@ -728,7 +728,7 @@ index d25cbcf..1d0a284 100644
      if(existingIndex !== -1) {
        this.spliceChats(existingIndex + 1);
 diff --git a/src/lib/appManagers/appMessagesManager.ts b/src/lib/appManagers/appMessagesManager.ts
-index 4b1b3d7..85701c3 100644
+index 4b1b3d77c..85701c352 100644
 --- a/src/lib/appManagers/appMessagesManager.ts
 +++ b/src/lib/appManagers/appMessagesManager.ts
 @@ -14475,6 +14475,16 @@ export class AppMessagesManager extends AppManager {
@@ -749,7 +749,7 @@ index 4b1b3d7..85701c3 100644
  
          this.saveApiResult(historyResult);
 diff --git a/src/lib/appManagers/appUsersManager.ts b/src/lib/appManagers/appUsersManager.ts
-index 35fb811..215f827 100644
+index 35fb8110b..215f82705 100644
 --- a/src/lib/appManagers/appUsersManager.ts
 +++ b/src/lib/appManagers/appUsersManager.ts
 @@ -266,6 +266,10 @@ export class AppUsersManager extends AppManager {
@@ -808,8 +808,38 @@ index 35fb811..215f827 100644
        };
  
        return out;
+diff --git a/src/lib/langPack.ts b/src/lib/langPack.ts
+index a4251fad5..bd5f5009b 100644
+--- a/src/lib/langPack.ts
++++ b/src/lib/langPack.ts
+@@ -160,6 +160,25 @@ namespace I18n {
+       if(!langPack) {
+         langPack = await loadLocalLangPack();
+         langPack = await saveLangPack(langPack, false);
++      } else {
++        // Bundled keys this fork adds must exist beside an older cached pack too (or the key would show as-is).
++        langPack.strings ??= [];
++        const [localLang, localLangSign] = await importLocalStrings();
++        const localStrings = [
++          ...formatLocalStrings((localLang as any).default),
++          ...formatLocalStrings((localLangSign as any).default)
++        ];
++        for(const string of localStrings) {
++          const key = string.key;
++          if(langPack.strings.some((s) => s.key === key && !(s as LocalLangPackString).local)) {
++            continue;
++          }
++
++          const localString = {...string, local: true} as LocalLangPackString;
++          const existing = langPack.strings.findIndex((s) => s.key === key);
++          if(existing === -1) langPack.strings.push(localString);
++          else langPack.strings[existing] = localString;
++        }
+       }
+ 
+       setLangCode(langPack.lang_code);
 diff --git a/src/lib/serviceWorker/push.ts b/src/lib/serviceWorker/push.ts
-index d82fa1c..919a20c 100644
+index d82fa1c57..919a20c68 100644
 --- a/src/lib/serviceWorker/push.ts
 +++ b/src/lib/serviceWorker/push.ts
 @@ -41,7 +41,8 @@ export type PushNotificationObject = {
@@ -823,7 +853,7 @@ index d82fa1c..919a20c 100644
    sound?: string,
    random_id: number,
 diff --git a/src/lib/storages/dialogs.ts b/src/lib/storages/dialogs.ts
-index c3d98a2..32944e4 100644
+index c3d98a20d..32944e4e7 100644
 --- a/src/lib/storages/dialogs.ts
 +++ b/src/lib/storages/dialogs.ts
 @@ -40,6 +40,7 @@ import callbackify from '@helpers/callbackify';
@@ -984,7 +1014,7 @@ index c3d98a2..32944e4 100644
      });
      for(const peerId of peerIds) {
 diff --git a/src/lib/uiNotificationsManager.ts b/src/lib/uiNotificationsManager.ts
-index 725b927..17958e4 100644
+index 725b927b9..17958e4b5 100644
 --- a/src/lib/uiNotificationsManager.ts
 +++ b/src/lib/uiNotificationsManager.ts
 @@ -40,6 +40,7 @@ import AudioAssetPlayer from '@helpers/audioAssetPlayer';
@@ -1033,7 +1063,7 @@ index 725b927..17958e4 100644
  
      if(!hideContent) {
 diff --git a/src/pages/bootstrapIm.ts b/src/pages/bootstrapIm.ts
-index 6a1467e..ff3b741 100644
+index 6a1467e73..ff3b7414c 100644
 --- a/src/pages/bootstrapIm.ts
 +++ b/src/pages/bootstrapIm.ts
 @@ -3,6 +3,10 @@ import loadFonts from '@helpers/dom/loadFonts';
@@ -1069,7 +1099,7 @@ index 6a1467e..ff3b741 100644
    disposeAuthFlow?.(1000);
  }
 diff --git a/src/stores/folders.ts b/src/stores/folders.ts
-index d0bd502..8165c32 100644
+index d0bd50258..8165c3246 100644
 --- a/src/stores/folders.ts
 +++ b/src/stores/folders.ts
 @@ -6,6 +6,7 @@ import {FOLDER_ID_ALL, FOLDER_ID_ARCHIVE, REAL_FOLDERS} from '@appManagers/const
