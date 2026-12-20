@@ -124,6 +124,26 @@ export function installNotifications() {
   };
 }
 
+export async function sendTestNotification() {
+  const id = ++nextId;
+  const title = 'Tele Messenger';
+  const body = I18n.format('TeleNotify.Test.Body', true);
+
+  try {
+    await invoke('tele_notify_show', {
+      id,
+      title,
+      body,
+      tag: 'test',
+      canReply: false,
+      replyPlaceholder: I18n.format('TeleNotify.ReplyPlaceholder', true),
+      replyLabel: I18n.format('TeleNotify.Send', true)
+    });
+  } catch(err) {
+    console.error('test notification failed', (err as Error).message);
+  }
+}
+
 if(typeof window !== 'undefined') {
   installNotifications();
 }

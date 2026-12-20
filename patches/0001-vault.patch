@@ -279,16 +279,20 @@ index 6ba9559..5872bff 100644
                  if(twoFactorFrozen()) return;
                  setTwoFactorFrozen(true);
 diff --git a/src/components/sidebarLeft/tabs/settings.tsx b/src/components/sidebarLeft/tabs/settings.tsx
-index 321e317..85c7dbc 100644
+index 321e317..b7358b2 100644
 --- a/src/components/sidebarLeft/tabs/settings.tsx
 +++ b/src/components/sidebarLeft/tabs/settings.tsx
-@@ -442,6 +442,10 @@ const Settings = () => {
+@@ -442,6 +442,14 @@ const Settings = () => {
          </Section>
        </Show>
        <Section>
 +        <Row clickable={() => import('@lib/vault/updaterApp').then(({checkForUpdates}) => checkForUpdates())}>
 +          <Row.Icon icon="download" />
 +          <Row.Title>{i18n('Update.Check')}</Row.Title>
++        </Row>
++        <Row clickable={() => import('@lib/vault/notificationsApp').then(({sendTestNotification}) => sendTestNotification())}>
++          <Row.Icon icon="notifications" />
++          <Row.Title>{i18n('TeleNotify.Test')}</Row.Title>
 +        </Row>
          <Row clickable={openTelegramFaq}>
            <Row.Icon icon="faq_filled" />
@@ -332,10 +336,10 @@ index c56b3ce..ee6e493 100644
  
  if(App.isMainDomain) {
 diff --git a/src/lang.ts b/src/lang.ts
-index 7c2d06a..e31b27f 100644
+index 7c2d06a..4a334ef 100644
 --- a/src/lang.ts
 +++ b/src/lang.ts
-@@ -6084,6 +6084,58 @@ const lang = {
+@@ -6084,6 +6084,60 @@ const lang = {
    'Text.Context.Copy.Email': 'Copy Email',
  
    'PasscodeLock.Title': 'Passcode',
@@ -390,6 +394,8 @@ index 7c2d06a..e31b27f 100644
 +  'Update.Failed': 'Could not check for updates.',
 +  'TeleNotify.ReplyPlaceholder': 'Reply',
 +  'TeleNotify.Send': 'Send',
++  'TeleNotify.Test': 'Send test notification',
++  'TeleNotify.Test.Body': 'This is a test notification.',
 +  'ExportChat.Menu': 'Ekspor Chat ke HTML',
    'PasscodeLock.Item.Title': 'Passcode Lock',
    'PasscodeLock.Item.On': 'On',
