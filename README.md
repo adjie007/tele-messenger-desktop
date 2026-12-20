@@ -64,10 +64,11 @@ pnpm tauri build --bundles nsis # installer in src-tauri/target/release/bundle/n
 ## Releases and auto-update
 
 Pushing a tag `v*` (or running the **release** workflow manually) starts GitHub Actions on
-`windows-latest`. It fetches the pinned tweb commit, applies the overlay, builds the web client,
-builds the NSIS installer with updater artifacts, publishes a GitHub Release with `latest.json`,
-and uploads the signed update bundles. The running app checks
-`https://github.com/adjie007/tele-messenger-desktop/releases/latest/download/latest.json`.
+`windows-latest`. Every action is pinned to a full commit SHA. The workflow fetches the pinned tweb
+commit, applies the overlay, builds the web client, builds the NSIS installer with updater artifacts,
+publishes a GitHub Release with `latest.json`, and uploads the signed update bundles. The running app
+checks right after sign-in, every 6 hours, and when its window regains focus; it also has a
+"Check for updates" entry at the bottom of Settings showing the app version.
 
 The updater public key lives in `src-tauri/tauri.conf.json`. The private signing key and its
 password must be stored only in GitHub Secrets:
@@ -75,9 +76,13 @@ password must be stored only in GitHub Secrets:
 - `TAURI_SIGNING_PRIVATE_KEY`
 - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
 - `TELEGRAM_API_ID`, `TELEGRAM_API_HASH` (required before public distribution; see API compliance above)
+- optional Windows Authenticode signing: `WINDOWS_CERTIFICATE` (base64 `.pfx`) and
+  `WINDOWS_CERTIFICATE_PASSWORD`
 
-Updates are rejected unless the download matches the configured public key. Windows code signing
-(Authenticode) is not set up yet, so SmartScreen may warn on first install.
+Updates are rejected unless the download matches the configured public key. Without
+`WINDOWS_CERTIFICATE`, the installer is unsigned and Windows SmartScreen warns on first install.
+Removing that warning requires a trusted code-signing certificate; a self-signed certificate does not
+help.
 
 ## Credentials
 

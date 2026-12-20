@@ -79,8 +79,13 @@ pub fn run() {
             let new_window_handle = handle.clone();
 
             let window_config = app.config().app.windows[0].clone();
+            let init_script = format!(
+                "{}\nwindow.__TELE_APP_VERSION__ = {:?};",
+                TWEB_FLAGS_SCRIPT,
+                env!("CARGO_PKG_VERSION")
+            );
             WebviewWindowBuilder::from_config(app.handle(), &window_config)?
-                .initialization_script(TWEB_FLAGS_SCRIPT)
+                .initialization_script(init_script)
                 .on_navigation(move |url| {
                     if is_internal(url) {
                         true
