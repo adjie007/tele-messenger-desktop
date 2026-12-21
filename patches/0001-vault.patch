@@ -225,6 +225,71 @@ index 9d1cd51..1559dda 100644
          </Tabs.Menu>
        </Tabs.MenuScrollable>
      </Tabs>
+diff --git a/src/components/passcodeLock/passcodeLockScreenController.tsx b/src/components/passcodeLock/passcodeLockScreenController.tsx
+index 4319f90..1430dca 100644
+--- a/src/components/passcodeLock/passcodeLockScreenController.tsx
++++ b/src/components/passcodeLock/passcodeLockScreenController.tsx
+@@ -12,6 +12,7 @@ import EncryptionKeyStore, {importEncryptionKey} from '@lib/passcode/keyStore';
+ import sessionStorage from '@lib/sessionStorage';
+ import rootScope from '@lib/rootScope';
+ import StaticUtilityClass from '@lib/staticUtilityClass';
++import {recallPasscodeKey} from '@lib/vault/passcodeKeyApp';
+ 
+ 
+ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -22,6 +23,8 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+   private static appStartupDeferred = deferredPromise<void>();
+ 
+   private static isLocked?: boolean;
++  // the worker runs on a remembered key behind the lock screen
++  private static startedBehindLock?: boolean;
+   private static savedHash: string = '';
+ 
+   public static getIsLocked() {
+@@ -48,8 +51,34 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+     return false;
+   }
+ 
++  // A start that is still locked gives the worker the key remembered with Windows DPAPI, so messages keep arriving
++  // (and masked notifications show) before the passcode is typed; the screen stays locked all the same.
++  private static async tryRememberedKey() {
++    const keyAsBuffer = await recallPasscodeKey();
++    if(!keyAsBuffer) return false;
++
++    const importedKey = await importEncryptionKey(keyAsBuffer);
++    if(!await sessionStorage.isEncryptedWith(importedKey)) return false;
++
++    await apiManagerProxy.invoke('saveEncryptionKey', keyAsBuffer);
++    EncryptionKeyStore.save(importedKey);
++    await apiManagerProxy.invoke('toggleLockOthers', true);
++
++    return true;
++  }
++
+   private static async checkLockState(isLockedCallback: () => Promise<void>) {
+     const hasStoredEncryptionHash = await this.tryGetStoredEncryptionHash();
++    if(!hasStoredEncryptionHash && await this.tryRememberedKey()) {
++      this.startedBehindLock = true;
++      this.isLocked = true;
++      await isLockedCallback();
++      this.appStartupDeferred.resolve();
++      this.appStartupDeferred = undefined;
++      await this.lock();
++      return;
++    }
++
+ 
+     const isLocked = hasStoredEncryptionHash ?
+       false :
+@@ -69,7 +98,7 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+   public static async waitForUnlock(isLockedCallback: () => Promise<void>) {
+     this.checkLockState(isLockedCallback);
+     await this.appStartupDeferred;
+-    this.isLocked = false;
++    this.isLocked = !!this.startedBehindLock;
+   }
+ 
+   public static async lockOtherTabs() {
 diff --git a/src/components/sidebarLeft/index.ts b/src/components/sidebarLeft/index.ts
 index 6075c26..45715fb 100644
 --- a/src/components/sidebarLeft/index.ts
@@ -916,6 +981,50 @@ index a0bfd51..034d96c 100644
    },
    getPort: () => port
  });
+diff --git a/src/lib/passcode/actions.ts b/src/lib/passcode/actions.ts
+index 4c38ce9..9edc80d 100644
+--- a/src/lib/passcode/actions.ts
++++ b/src/lib/passcode/actions.ts
+@@ -11,6 +11,7 @@ import DeferredIsUsingPasscode from '@lib/passcode/deferredIsUsingPasscode';
+ import EncryptionKeyStore, {exportEncryptionKey, type EncryptionKeyBytes} from '@lib/passcode/keyStore';
+ import {createEncryptionArtifactsForPasscode, deriveEncryptionKey, hashPasscode} from '@lib/passcode/utils';
+ import {isWalletReleased} from '@lib/wallet/release';
++import {rememberPasscodeKey} from '@lib/vault/passcodeKeyApp';
+ import {whileTurningPasscodeOn} from '@lib/bootSnapshot/lock';
+ import {rewrapWalletStorageKey, sealWalletStorage, unsealWalletStorageKey} from '@lib/wallet/vault';
+ 
+@@ -81,6 +82,7 @@ export function usePasscodeActions() {
+     // The session storage should first get encrypted in the mtproto worker, then we can use start using the encrypted proxy here
+     DeferredIsUsingPasscode.resolveDeferred(true);
+     EncryptionKeyStore.save(encryptionKey);
++    void rememberPasscodeKey(encryptionKey);
+ 
+     // the plain copy of the accounts' keys goes once the worker answers, never before, and not after a step below either, which may not finish and would leave it in localStorage (`AccountController.removeLegacyCopyBehindPasscode`)
+     await AccountController.updateStorageForLegacy(null);
+@@ -125,6 +127,7 @@ export function usePasscodeActions() {
+     await apiManagerProxy.tellServiceWorker('toggleUsingPasscode', {type: 'full', isUsingPasscode: false});
+ 
+     EncryptionKeyStore.save(null);
++    void rememberPasscodeKey(null);
+     DeferredIsUsingPasscode.resolveDeferred(false);
+     rootScope.dispatchEvent('toggle_using_passcode', false);
+ 
+@@ -152,6 +155,7 @@ export function usePasscodeActions() {
+       await apiManagerProxy.tellServiceWorker('saveEncryptionKey', encryptionKey);
+ 
+       EncryptionKeyStore.save(encryptionKey);
++      void rememberPasscodeKey(encryptionKey);
+ 
+       await enableCacheStorages();
+       await commonStateStorage.set({
+@@ -174,6 +178,7 @@ export function usePasscodeActions() {
+     passcode = '';
+ 
+     EncryptionKeyStore.save(encryptionKey);
++    void rememberPasscodeKey(encryptionKey);
+     await apiManagerProxy.invoke('saveEncryptionKey', await exportEncryptionKey(encryptionKey));
+     // Make sure we resolve the DeferredIsUsingPasscode as there is no storage available in SW to get the value
+     await apiManagerProxy.tellServiceWorker('toggleUsingPasscode', {type: 'full', isUsingPasscode: true, encryptionKey});
 diff --git a/src/lib/serviceWorker/push.ts b/src/lib/serviceWorker/push.ts
 index d82fa1c..919a20c 100644
 --- a/src/lib/serviceWorker/push.ts
