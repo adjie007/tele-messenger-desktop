@@ -83,10 +83,25 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'Tele Messenger v__VERSION__'
-          releaseBody: 'Windows installer and updater manifest for this release. Unsigned code: Windows SmartScreen may warn on first install.'
+          releaseBody: 'Windows installer and updater manifest for this release.'
           releaseDraft: false
           prerelease: false
           generateReleaseNotes: true
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           args: --bundles nsis --config src-tauri/tauri.signing.json
+
+      - name: Verify Authenticode signatures
+        if: env.WINDOWS_CERTIFICATE_PATH != ''
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter '*-setup.exe') +
+            @(Get-Item src-tauri/target/release/tele-messenger.exe)
+          if ($files.Count -lt 2) { throw 'Expected the installer and the app executable to verify.' }
+          $bad = $false
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $file.FullName
+            Write-Host "$($file.Name): $($sig.Status) ($($sig.SignerCertificate.Subject))"
+            if ($sig.Status -ne 'Valid') { $bad = $true }
+          }
+          if ($bad) { throw 'A file was not signed with a valid Authenticode signature.' }

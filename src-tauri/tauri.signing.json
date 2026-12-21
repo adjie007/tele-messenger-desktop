@@ -1,7 +1,18 @@
 {
   "bundle": {
     "windows": {
-      "signCommand": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File sign-windows.ps1 %1"
+      "signCommand": {
+        "cmd": "powershell",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "sign-windows.ps1",
+          "%1"
+        ]
+      }
     }
   }
 }
