@@ -1,6 +1,7 @@
 mod capture;
 mod export;
 mod hello;
+mod memory;
 mod notifications;
 mod update;
 mod vault;
@@ -50,6 +51,7 @@ fn open_external(app: &AppHandle, url: &tauri::Url) {
 }
 
 pub(crate) fn show_main_window(app: &AppHandle) {
+    memory::set_low(app, false);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.unminimize();
         let _ = window.show();
@@ -134,6 +136,7 @@ pub fn run() {
                 if window.label() == MAIN_WINDOW {
                     api.prevent_close();
                     let _ = window.hide();
+                    memory::set_low(window.app_handle(), true);
                     if let Some(webview) = window.app_handle().get_webview_window(MAIN_WINDOW) {
                         // A hidden window must count as idle so notifications keep showing for the chat left open.
                         let _ = webview.eval("window.dispatchEvent(new Event('blur'));");
