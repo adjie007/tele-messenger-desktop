@@ -226,18 +226,19 @@ index 9d1cd51..1559dda 100644
        </Tabs.MenuScrollable>
      </Tabs>
 diff --git a/src/components/passcodeLock/passcodeLockScreenController.tsx b/src/components/passcodeLock/passcodeLockScreenController.tsx
-index 4319f90..1430dca 100644
+index 4319f90..68bd0bf 100644
 --- a/src/components/passcodeLock/passcodeLockScreenController.tsx
 +++ b/src/components/passcodeLock/passcodeLockScreenController.tsx
-@@ -12,6 +12,7 @@ import EncryptionKeyStore, {importEncryptionKey} from '@lib/passcode/keyStore';
+@@ -12,6 +12,8 @@ import EncryptionKeyStore, {importEncryptionKey} from '@lib/passcode/keyStore';
  import sessionStorage from '@lib/sessionStorage';
  import rootScope from '@lib/rootScope';
  import StaticUtilityClass from '@lib/staticUtilityClass';
++import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 +import {recallPasscodeKey} from '@lib/vault/passcodeKeyApp';
  
  
  export default class PasscodeLockScreenController extends StaticUtilityClass {
-@@ -22,6 +23,8 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -22,6 +24,8 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
    private static appStartupDeferred = deferredPromise<void>();
  
    private static isLocked?: boolean;
@@ -246,7 +247,7 @@ index 4319f90..1430dca 100644
    private static savedHash: string = '';
  
    public static getIsLocked() {
-@@ -48,8 +51,34 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -48,8 +52,37 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
      return false;
    }
  
@@ -271,6 +272,9 @@ index 4319f90..1430dca 100644
 +    if(!hasStoredEncryptionHash && await this.tryRememberedKey()) {
 +      this.startedBehindLock = true;
 +      this.isLocked = true;
++      // as a locked start does: the app comes up on the start page, not on the chat the address names (an unlock puts it back)
++      this.savedHash = window.location.hash;
++      window.location.hash = '';
 +      await isLockedCallback();
 +      this.appStartupDeferred.resolve();
 +      this.appStartupDeferred = undefined;
@@ -281,7 +285,7 @@ index 4319f90..1430dca 100644
  
      const isLocked = hasStoredEncryptionHash ?
        false :
-@@ -69,7 +98,7 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -69,7 +102,7 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
    public static async waitForUnlock(isLockedCallback: () => Promise<void>) {
      this.checkLockState(isLockedCallback);
      await this.appStartupDeferred;
@@ -290,6 +294,15 @@ index 4319f90..1430dca 100644
    }
  
    public static async lockOtherTabs() {
+@@ -82,6 +115,8 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+ 
+     this.isLocked = true;
+     rootScope.dispatchEventSingle('app_locked');
++    // An open chat reads what comes in, and a read message gets no notification: a locked client sits on the start page
++    hotReloadGuard.appImManager?.setPeer({});
+ 
+     if(this.appStartupDeferred) {
+       this.savedHash = window.location.hash;
 diff --git a/src/components/sidebarLeft/index.ts b/src/components/sidebarLeft/index.ts
 index 6075c26..45715fb 100644
 --- a/src/components/sidebarLeft/index.ts
@@ -1349,3 +1362,41 @@ index d0bd502..8165c32 100644
      getFolderIndex,
      hydrateFilters,
      resetForAccountSwitch,
+diff --git a/src/tests/passcodeLockScreenController.test.tsx b/src/tests/passcodeLockScreenController.test.tsx
+index 4132ee2..788a46d 100644
+--- a/src/tests/passcodeLockScreenController.test.tsx
++++ b/src/tests/passcodeLockScreenController.test.tsx
+@@ -1,7 +1,8 @@
+ const mocks = vi.hoisted(() => ({
+   overlay: undefined as HTMLElement,
+   screens: 0,
+-  dispatchEventSingle: vi.fn()
++  dispatchEventSingle: vi.fn(),
++  setPeer: vi.fn()
+ }));
+ 
+ vi.mock('@helpers/appWindow', () => ({
+@@ -18,6 +19,10 @@ vi.mock('@lib/solidjs/lockScreenHotReloadGuardProvider', () => ({
+ }));
+ vi.mock('@helpers/schedulers', () => ({doubleRaf: async(): Promise<void> => {}}));
+ vi.mock('@components/passcodeLock/passcodeLockScreen', () => ({default: (): any => ++mocks.screens && null}));
++vi.mock('@lib/solidjs/hotReloadGuardProvider', () => ({
++  hotReloadGuard: {appImManager: {setPeer: mocks.setPeer}}
++}));
++vi.mock('@lib/vault/passcodeKeyApp', () => ({recallPasscodeKey: async(): Promise<any> => undefined}));
+ vi.mock('@lib/rootScope', () => ({default: {dispatchEventSingle: mocks.dispatchEventSingle}}));
+ 
+ import PasscodeLockScreenController from '@components/passcodeLock/passcodeLockScreenController';
+@@ -32,4 +37,12 @@ describe('PasscodeLockScreenController.lock', () => {
+     expect(mocks.overlay.querySelectorAll('.passcode-lock-screen').length).toBe(1);
+     expect(mocks.dispatchEventSingle.mock.calls).toEqual([['app_locked']]);
+   });
++
++  it('leaves the open chat, so what comes in is not read and gets its notification', async() => {
++    mocks.setPeer.mockClear();
++    PasscodeLockScreenController.unlock();
++    await PasscodeLockScreenController.lock();
++
++    expect(mocks.setPeer).toHaveBeenCalledWith({});
++  });
+ });

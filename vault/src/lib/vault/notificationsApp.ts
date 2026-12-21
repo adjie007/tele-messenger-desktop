@@ -1,6 +1,7 @@
 import I18n from '@lib/langPack';
 import {createProxiedManagersForAccount} from '@lib/getProxiedManagers';
 import type {ActiveAccountNumber} from '@lib/accounts/types';
+import PasscodeLockScreenController from '@components/passcodeLock/passcodeLockScreenController';
 import {hiddenChats} from './hiddenChatsApp';
 
 type TauriWindow = {__TAURI_INTERNALS__?: {invoke: (cmd: string, args?: unknown) => Promise<unknown>}};
@@ -63,6 +64,7 @@ class TeleNotification {
       custom.msg_id !== '0' &&
       !custom.story_id &&
       this.tag !== 'vault' &&
+      !PasscodeLockScreenController.getIsLocked() &&
       !hiddenChats.has(peerId);
 
     this.reply = (text: string) => this.sendReply(text);
@@ -92,7 +94,8 @@ class TeleNotification {
     const custom = this.data?.custom;
     const accountNumber = this.data?.accountNumber as ActiveAccountNumber | undefined;
     const peerId = custom?.peerId !== undefined ? Number(custom.peerId) as PeerId : undefined;
-    if(!accountNumber || !peerId) return;
+    // a toast shown before the lock keeps its reply box: nothing is sent from a locked client
+    if(!accountNumber || !peerId || PasscodeLockScreenController.getIsLocked()) return;
 
     try {
       const managers = createProxiedManagersForAccount(accountNumber);
