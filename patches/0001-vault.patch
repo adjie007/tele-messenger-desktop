@@ -263,6 +263,28 @@ index 6075c26..45715fb 100644
  
        if(!this.searchSuper) return;
        let hasChannels = false;
+diff --git a/src/components/sidebarLeft/lockButton.tsx b/src/components/sidebarLeft/lockButton.tsx
+index 6ff65f2..0c8b7e5 100644
+--- a/src/components/sidebarLeft/lockButton.tsx
++++ b/src/components/sidebarLeft/lockButton.tsx
+@@ -1,6 +1,5 @@
+ import PasscodeLockScreenController from '@components/passcodeLock/passcodeLockScreenController';
+ import showTooltip from '@components/tooltip';
+-import apiManagerProxy from '@lib/apiManagerProxy';
+ import I18n, {i18n} from '@lib/langPack';
+ import {createEffect, createRoot, createSignal, onCleanup} from 'solid-js';
+ 
+@@ -50,9 +49,8 @@ const LockButton = () => {
+     class="btn-icon sidebar-lock-button"
+     aria-label={I18n.format('PasscodeLock.TapToLock', true)}
+     onClick={() => {
+-      apiManagerProxy.willLock();
+       PasscodeLockScreenController.lock(iconWrapper, () => {
+-        apiManagerProxy.lock();
++        PasscodeLockScreenController.lockOtherTabs();
+         clearTooltipVisible();
+       });
+     }}
 diff --git a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
 index 6ba9559..5872bff 100644
 --- a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
@@ -829,6 +851,29 @@ index 35fb811..215f827 100644
        };
  
        return out;
+diff --git a/src/lib/appManagers/utils/useLockScreenShortcut.ts b/src/lib/appManagers/utils/useLockScreenShortcut.ts
+index 43b34f4..4066d78 100644
+--- a/src/lib/appManagers/utils/useLockScreenShortcut.ts
++++ b/src/lib/appManagers/utils/useLockScreenShortcut.ts
+@@ -4,7 +4,6 @@ import {joinDeepPath} from '@helpers/object/setDeepProperty';
+ import {PASSCODE_ENABLED_KEY} from '@lib/commonStateStorage';
+ import {addShortcutListener} from '@helpers/shortcutListener';
+ import {getAppWindow} from '@helpers/appWindow';
+-import apiManagerProxy from '@lib/apiManagerProxy';
+ import rootScope from '@lib/rootScope';
+ import {createEffect, createResource, createRoot, createSignal, onCleanup} from 'solid-js';
+ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
+@@ -68,9 +67,8 @@ const _useLockScreenShortcut = () => {
+ 
+       event.preventDefault();
+ 
+-      apiManagerProxy.willLock();
+       PasscodeLockScreenController.lock(true, () => {
+-        apiManagerProxy.lock();
++        PasscodeLockScreenController.lockOtherTabs();
+       });
+     }, false);
+ 
 diff --git a/src/lib/langPack.ts b/src/lib/langPack.ts
 index a4251fa..bd5f500 100644
 --- a/src/lib/langPack.ts
@@ -859,6 +904,24 @@ index a4251fa..bd5f500 100644
        }
  
        setLangCode(langPack.lang_code);
+diff --git a/src/lib/mainWorker/index.worker.ts b/src/lib/mainWorker/index.worker.ts
+index a0bfd51..034d96c 100644
+--- a/src/lib/mainWorker/index.worker.ts
++++ b/src/lib/mainWorker/index.worker.ts
+@@ -439,10 +439,10 @@ function whileChangingPasscode(change: () => Promise<void>) {
+ }
+ 
+ const autoLockControls = useAutoLock({
++  // The worker stays up and keeps its key: a locked client still has to receive messages to show masked notifications. Closing it (and restarting every tab) would leave nothing running while locked
+   onLock: () => {
+-    mainBroadcastChannel.emitVoid('reload');
+-    // BroadcastChannel skips the sender, so close this worker directly as well.
+-    closeForReload();
++    autoLockControls.setIsLocked(true);
++    port.invokeVoid('toggleLock', true);
+   },
+   getPort: () => port
+ });
 diff --git a/src/lib/serviceWorker/push.ts b/src/lib/serviceWorker/push.ts
 index d82fa1c..919a20c 100644
 --- a/src/lib/serviceWorker/push.ts
