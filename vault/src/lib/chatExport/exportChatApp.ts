@@ -31,6 +31,12 @@ export async function startChatExport(peerId: PeerId): Promise<void> {
     if(!await ensureCanOpenHiddenChat(peerId)) return;
     if(hiddenChats.has(peerId)) releaseCapture = captureGuard.hold();
 
+    // a private chat's protection is known only from its full profile
+    await managers.appProfileManager.getProfileByPeerId(peerId);
+    if(await managers.appPeersManager.noForwards(peerId)) {
+      return void toast('Chat ini membatasi penyimpanan konten, jadi tidak bisa diekspor.');
+    }
+
     const titles = new Map<PeerId, string>();
     const titleOf = async(id: PeerId) => {
       let title = titles.get(id);

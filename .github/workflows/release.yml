@@ -33,19 +33,21 @@ jobs:
       - name: Fetch pinned tweb
         run: pnpm tweb:setup
 
-      - name: Use Telegram API credentials from secrets when set
+      - name: Use Telegram API credentials from secrets
         shell: pwsh
         env:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
-          if ($env:TELEGRAM_API_ID -and $env:TELEGRAM_API_HASH) {
-            $envFile = 'tweb/.env'
-            $content = Get-Content $envFile -Raw
-            $content = $content -replace 'VITE_API_ID=.*', "VITE_API_ID=$($env:TELEGRAM_API_ID)"
-            $content = $content -replace 'VITE_API_HASH=.*', "VITE_API_HASH=$($env:TELEGRAM_API_HASH)"
-            Set-Content -Path $envFile -Value $content -NoNewline
+          # A release must never go out with tweb's sample credentials (API Terms 2.1).
+          if (-not ($env:TELEGRAM_API_ID -and $env:TELEGRAM_API_HASH)) {
+            throw 'Set the TELEGRAM_API_ID and TELEGRAM_API_HASH secrets before releasing.'
           }
+          $envFile = 'tweb/.env'
+          $content = Get-Content $envFile -Raw
+          $content = $content -replace 'VITE_API_ID=.*', "VITE_API_ID=$($env:TELEGRAM_API_ID)"
+          $content = $content -replace 'VITE_API_HASH=.*', "VITE_API_HASH=$($env:TELEGRAM_API_HASH)"
+          Set-Content -Path $envFile -Value $content -NoNewline
 
       - name: Install dependencies
         run: |
@@ -83,7 +85,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'Tele Messenger v__VERSION__'
-          releaseBody: 'Windows installer and updater manifest for this release.'
+          releaseBody: 'Tele Messenger is an unofficial app that uses the Telegram API and is part of the Telegram ecosystem. Windows installer and updater manifest for this release.'
           releaseDraft: false
           prerelease: false
           generateReleaseNotes: true

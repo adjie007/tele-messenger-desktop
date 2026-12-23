@@ -86,9 +86,20 @@ export function largestPhotoSize(photo: Photo.photo): PhotoSize | undefined {
   return best;
 }
 
+/** Content the sender does not let be kept: a protected message, or one that deletes itself. It stays out of an export. */
+function isRestricted(message: ApiMessage) {
+  return !!(message.ttl_period || (message as Message.message).pFlags?.noforwards);
+}
+
+/** View-once or timed media, which disappears after it is seen. */
+function isSelfDestructingMedia(message: ApiMessage) {
+  return !!((message as Message.message).media as {ttl_seconds?: number} | undefined)?.ttl_seconds;
+}
+
 function mediaOf(message: Message.message): {media?: ExportMedia, job?: MediaJob, extra?: string} {
   const media = message.media;
   if(!media) return {};
+  if(isSelfDestructingMedia(message)) return {extra: 'Media sekali lihat tidak diekspor'};
 
   if(media._ === 'messageMediaPhoto' && media.photo?._ === 'photo') {
     const photo = media.photo;
@@ -133,7 +144,7 @@ function mediaOf(message: Message.message): {media?: ExportMedia, job?: MediaJob
 }
 
 export async function mapMessage(message: ApiMessage, ctx: MapContext): Promise<Prepared | undefined> {
-  if(!message || message._ === 'messageEmpty' as string) return;
+  if(!message || message._ === 'messageEmpty' as string || isRestricted(message)) return;
 
   const peerId = (message as {peerId?: PeerId}).peerId;
   const fromId = (message as {fromId?: PeerId}).fromId ?? peerId;
@@ -147,6 +158,11 @@ export async function mapMessage(message: ApiMessage, ctx: MapContext): Promise<
   }
 
   const result: ExportMessage = {...base, text: message.message || '', entities: mapEntities(message.entities)};
+  // the caption goes with its media
+  if(isSelfDestructingMedia(message)) {
+    result.text = '';
+    result.entities = [];
+  }
   if(message.edit_date) result.editDate = message.edit_date;
 
   const fwd = message.fwd_from;
@@ -158,7 +174,7 @@ export async function mapMessage(message: ApiMessage, ctx: MapContext): Promise<
   if(replyHeader?._ === 'messageReplyHeader' && replyHeader.reply_to_msg_id) {
     const target = await ctx.known(peerId, replyHeader.reply_to_msg_id);
     result.replyTo = {id: replyHeader.reply_to_msg_id};
-    if(target && target._ === 'message') {
+    if(target && target._ === 'message' && !isRestricted(target) && !isSelfDestructingMedia(target)) {
       result.replyTo.text = target.message || undefined;
       result.replyTo.from = await ctx.titleOf((target as {fromId?: PeerId}).fromId ?? peerId);
     }

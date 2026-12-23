@@ -70,3 +70,29 @@ describe('mapMessage', () => {
     expect(poll.message.extra).toBe('Jajak pendapat: Setuju? (Ya / Tidak)');
   });
 });
+
+describe('restricted content', () => {
+  const photo = {_: 'photo', id: '4', sizes: [{_: 'photoSize', w: 10, h: 10, type: 's', size: 1}]};
+
+  it('leaves out protected and auto-delete messages', async() => {
+    expect(await mapMessage(message({pFlags: {noforwards: true}}), ctx)).toBeUndefined();
+    expect(await mapMessage(message({ttl_period: 86400}), ctx)).toBeUndefined();
+    expect(await mapMessage(message({_: 'messageService', ttl_period: 86400}), ctx)).toBeUndefined();
+  });
+
+  it('keeps neither the file nor the caption of view-once media', async() => {
+    const result = await mapMessage(message({media: {_: 'messageMediaPhoto', photo, ttl_seconds: 10}}), ctx);
+    expect(result.media).toBeUndefined();
+    expect(result.message.media).toBeUndefined();
+    expect(result.message.text).toBe('');
+    expect(result.message.extra).toBe('Media sekali lihat tidak diekspor');
+  });
+
+  it('does not quote a restricted message in a reply', async() => {
+    const result = await mapMessage(message({reply_to: {_: 'messageReplyHeader', reply_to_msg_id: 3}}), {
+      ...ctx,
+      known: async() => ({_: 'message', message: 'rahasia', pFlags: {noforwards: true}} as never)
+    });
+    expect(result.message.replyTo).toEqual({id: 3});
+  });
+});

@@ -42,10 +42,10 @@ Later updates are checked automatically after sign-in, every 6 hours and when th
 This project follows the [Telegram API Terms of Service](https://core.telegram.org/api/terms):
 
 * **Own API credentials (2.1):** anyone distributing a build must use their own `api_id` / `api_hash` from <https://my.telegram.org/apps>. The upstream tweb test credentials are only a fallback for local testing and must not be used for public distribution.
-* **Transparency (2.2):** the app states that it uses the Telegram API and belongs to the Telegram ecosystem.
+* **Transparency (2.2):** the sign-in screens and the release notes state that this is an unofficial app that uses the Telegram API and belongs to the Telegram ecosystem.
 * **Naming (2.3):** the app is named **Tele Messenger** and the word "Telegram" is not part of its title. Descriptions use "unofficial Telegram client" only descriptively.
-* **Logo (2.4):** the official Telegram logo is not used in the app, icons, installer or repository.
-* **Core behaviour (1.3–1.4):** read receipts, online status, typing status and self-destructing content are not hidden or faked. While the app is locked, marking chats as read waits until you unlock and see them.
+* **Logo (2.4):** the official Telegram logo is not used for the app: icons, sign-in screen and installer carry our own mark.
+* **Core behaviour (1.3–1.4):** read receipts, online status, typing status and self-destructing content are not hidden or faked. While the app is locked, marking chats as read waits until you unlock and see them. Chat export leaves out protected content, auto-delete messages and view-once media, and refuses chats that restrict saving.
 * **Privacy (1.1, 1.5):** Vault data stays on the device and nothing is sent anywhere except Telegram's servers. No data is used for AI training or scraping.
 * **Monetization (3):** there is no advertising or monetization in the app, and Telegram's sponsored messages are not interfered with.
 
