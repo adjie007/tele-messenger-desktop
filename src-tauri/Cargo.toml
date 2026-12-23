@@ -1,6 +1,6 @@
 [package]
 name = "tele-messenger"
-version = "0.1.14"
+version = "0.1.15"
 description = "Tele Messenger Desktop (unofficial Telegram Web K client)"
 edition = "2021"
 license = "GPL-3.0-only"
