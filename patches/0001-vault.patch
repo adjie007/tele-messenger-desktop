@@ -466,6 +466,19 @@ index c56b3ce..ee6e493 100644
  }
  
  if(App.isMainDomain) {
+diff --git a/src/env.d.ts b/src/env.d.ts
+index 4002724..c1ee84d 100644
+--- a/src/env.d.ts
++++ b/src/env.d.ts
+@@ -7,6 +7,8 @@ interface ImportMetaEnv {
+   readonly VITE_API_HASH: string;
+   readonly VITE_VERSION: string;
+   readonly VITE_VERSION_FULL: string;
++  // injected via `define` by vite.config.ts from the desktop shell's tauri.conf.json; empty without it
++  readonly VITE_TELE_VERSION: string;
+   readonly VITE_BUILD: string;
+   readonly VITE_MTPROTO_WORKER: string;
+   readonly VITE_MTPROTO_SW: string;
 diff --git a/src/lang.ts b/src/lang.ts
 index 7c2d06a..e31b27f 100644
 --- a/src/lang.ts
@@ -980,6 +993,19 @@ index 35fb811..215f827 100644
        };
  
        return out;
+diff --git a/src/lib/appManagers/networkerFactory.ts b/src/lib/appManagers/networkerFactory.ts
+index 4967b90..01f7793 100644
+--- a/src/lib/appManagers/networkerFactory.ts
++++ b/src/lib/appManagers/networkerFactory.ts
+@@ -53,7 +53,7 @@ export class NetworkerFactory extends AppManager {
+         id: App.id,
+         deviceModel: this.customDeviceModel || getEnvironment().USER_AGENT || 'Unknown UserAgent',
+         systemVersion: navigator.platform || 'Unknown Platform',
+-        version: App.version + (App.isMainDomain ? ' ' + App.suffix : ''),
++        version: import.meta.env.VITE_TELE_VERSION || App.version + (App.isMainDomain ? ' ' + App.suffix : ''),
+         systemLangCode: navigator.language || 'en',
+         langPack: App.langPack,
+         langCode: this.language
 diff --git a/src/lib/appManagers/utils/useLockScreenShortcut.ts b/src/lib/appManagers/utils/useLockScreenShortcut.ts
 index 43b34f4..4066d78 100644
 --- a/src/lib/appManagers/utils/useLockScreenShortcut.ts
@@ -1525,3 +1551,29 @@ index 4132ee2..35ad5e5 100644
 +    expect(isLockedCallback).not.toHaveBeenCalled();
 +  });
  });
+diff --git a/vite.config.ts b/vite.config.ts
+index 8013525..5a013b0 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -402,6 +402,11 @@ function __waitForPreloadedCss(link, dep) {
+ // past this many chunks, a lazy import's preload links cost more than they save (see build.modulePreload)
+ const MODULE_PRELOAD_LIMIT = 100;
+ 
++// Telegram's session list shows what initConnection reports, and that should name this app's release, not tweb's.
++// Read at build time because the networkers run in workers, where the version the desktop shell puts on `window` is unreachable.
++const tauriConfPath = resolve(__dirname, '../src-tauri/tauri.conf.json');
++const teleVersion: string = existsSync(tauriConfPath) ? JSON.parse(readFileSync(tauriConfPath, 'utf8')).version : '';
++
+ export default defineConfig({
+   plugins: [
+     process.env.VITEST || process.env.TWEB_PREVIEW ? undefined : devChecks(rootDir),
+@@ -452,6 +457,9 @@ export default defineConfig({
+   },
+   server: serverOptions,
+   base: '',
++  define: {
++    'import.meta.env.VITE_TELE_VERSION': JSON.stringify(teleVersion)
++  },
+   // Pin the dep scan to the real entry: auto-globbed *.html files (stats.html, public/*.html) with a parse error abort it and disable pre-bundling.
+   optimizeDeps: {
+     // Worker entries are scanned too: a dep reached only through a worker is otherwise first seen when it is constructed, vite re-optimizes,
