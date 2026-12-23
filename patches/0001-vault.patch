@@ -239,20 +239,21 @@ index 9d1cd51..1559dda 100644
        </Tabs.MenuScrollable>
      </Tabs>
 diff --git a/src/components/passcodeLock/passcodeLockScreenController.tsx b/src/components/passcodeLock/passcodeLockScreenController.tsx
-index 4319f90..950b139 100644
+index 4319f90..af8d9c9 100644
 --- a/src/components/passcodeLock/passcodeLockScreenController.tsx
 +++ b/src/components/passcodeLock/passcodeLockScreenController.tsx
-@@ -12,6 +12,9 @@ import EncryptionKeyStore, {importEncryptionKey} from '@lib/passcode/keyStore';
+@@ -12,6 +12,10 @@ import EncryptionKeyStore, {importEncryptionKey} from '@lib/passcode/keyStore';
  import sessionStorage from '@lib/sessionStorage';
  import rootScope from '@lib/rootScope';
  import StaticUtilityClass from '@lib/staticUtilityClass';
 +import idleController from '@helpers/idleController';
 +import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
-+import {recallPasscodeKey} from '@lib/vault/passcodeKeyApp';
++import {recallPasscodeKey, rememberPasscodeKey} from '@lib/vault/passcodeKeyApp';
++import DeferredIsUsingPasscode from '@lib/passcode/deferredIsUsingPasscode';
  
  
  export default class PasscodeLockScreenController extends StaticUtilityClass {
-@@ -22,6 +25,10 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -22,6 +26,10 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
    private static appStartupDeferred = deferredPromise<void>();
  
    private static isLocked?: boolean;
@@ -263,7 +264,7 @@ index 4319f90..950b139 100644
    private static savedHash: string = '';
  
    public static getIsLocked() {
-@@ -48,8 +55,37 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -48,8 +56,44 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
      return false;
    }
  
@@ -272,6 +273,13 @@ index 4319f90..950b139 100644
 +  private static async tryRememberedKey() {
 +    const keyAsBuffer = await recallPasscodeKey();
 +    if(!keyAsBuffer) return false;
++
++    // A log out wipes the passcode but not this key, and an empty store opens with any key: starting locked then has
++    // no settings to draw with and leaves the window blank
++    if(!await DeferredIsUsingPasscode.isUsingPasscode()) {
++      await rememberPasscodeKey(null);
++      return false;
++    }
 +
 +    const importedKey = await importEncryptionKey(keyAsBuffer);
 +    if(!await sessionStorage.isEncryptedWith(importedKey)) return false;
@@ -301,7 +309,7 @@ index 4319f90..950b139 100644
  
      const isLocked = hasStoredEncryptionHash ?
        false :
-@@ -69,7 +105,7 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -69,7 +113,7 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
    public static async waitForUnlock(isLockedCallback: () => Promise<void>) {
      this.checkLockState(isLockedCallback);
      await this.appStartupDeferred;
@@ -310,7 +318,7 @@ index 4319f90..950b139 100644
    }
  
    public static async lockOtherTabs() {
-@@ -82,6 +118,10 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -82,6 +126,10 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
  
      this.isLocked = true;
      rootScope.dispatchEventSingle('app_locked');
@@ -321,7 +329,7 @@ index 4319f90..950b139 100644
  
      if(this.appStartupDeferred) {
        this.savedHash = window.location.hash;
-@@ -153,6 +193,8 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -153,6 +201,8 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
      this.mountedElement = undefined;
  
      this.isLocked = false;
@@ -1436,10 +1444,10 @@ index d0bd502..8165c32 100644
      hydrateFilters,
      resetForAccountSwitch,
 diff --git a/src/tests/passcodeLockScreenController.test.tsx b/src/tests/passcodeLockScreenController.test.tsx
-index 4132ee2..11e1704 100644
+index 4132ee2..35ad5e5 100644
 --- a/src/tests/passcodeLockScreenController.test.tsx
 +++ b/src/tests/passcodeLockScreenController.test.tsx
-@@ -1,7 +1,10 @@
+@@ -1,7 +1,13 @@
  const mocks = vi.hoisted(() => ({
    overlay: undefined as HTMLElement,
    screens: 0,
@@ -1447,11 +1455,24 @@ index 4132ee2..11e1704 100644
 +  dispatchEventSingle: vi.fn(),
 +  setPeer: vi.fn(),
 +  holdFocus: vi.fn(),
-+  release: vi.fn()
++  release: vi.fn(),
++  recall: vi.fn(),
++  remember: vi.fn(),
++  isUsingPasscode: vi.fn()
  }));
  
  vi.mock('@helpers/appWindow', () => ({
-@@ -18,6 +21,11 @@ vi.mock('@lib/solidjs/lockScreenHotReloadGuardProvider', () => ({
+@@ -9,7 +15,8 @@ vi.mock('@helpers/appWindow', () => ({
+ }));
+ vi.mock('@components/appNavigationController', () => ({default: {overrideHash: () => {}}}));
+ vi.mock('@config/debug', () => ({MOUNT_CLASS_TO: {}}));
+-vi.mock('@lib/apiManagerProxy', () => ({default: {}}));
++vi.mock('@lib/apiManagerProxy', () => ({default: {invoke: async() => false}}));
++vi.mock('@lib/passcode/deferredIsUsingPasscode', () => ({default: {isUsingPasscode: mocks.isUsingPasscode}}));
+ vi.mock('@lib/sessionStorage', () => ({default: {}}));
+ vi.mock('@lib/passcode/keyHandoff', () => ({takeEncryptionKeyHandoff: (): any => undefined}));
+ vi.mock('@lib/passcode/keyStore', () => ({default: {}, importEncryptionKey: async(): Promise<any> => undefined}));
+@@ -18,6 +25,11 @@ vi.mock('@lib/solidjs/lockScreenHotReloadGuardProvider', () => ({
  }));
  vi.mock('@helpers/schedulers', () => ({doubleRaf: async(): Promise<void> => {}}));
  vi.mock('@components/passcodeLock/passcodeLockScreen', () => ({default: (): any => ++mocks.screens && null}));
@@ -1459,11 +1480,11 @@ index 4132ee2..11e1704 100644
 +  hotReloadGuard: {appImManager: {setPeer: mocks.setPeer}}
 +}));
 +vi.mock('@helpers/idleController', () => ({default: {holdFocus: mocks.holdFocus}}));
-+vi.mock('@lib/vault/passcodeKeyApp', () => ({recallPasscodeKey: async(): Promise<any> => undefined}));
++vi.mock('@lib/vault/passcodeKeyApp', () => ({recallPasscodeKey: mocks.recall, rememberPasscodeKey: mocks.remember}));
  vi.mock('@lib/rootScope', () => ({default: {dispatchEventSingle: mocks.dispatchEventSingle}}));
  
  import PasscodeLockScreenController from '@components/passcodeLock/passcodeLockScreenController';
-@@ -32,4 +40,24 @@ describe('PasscodeLockScreenController.lock', () => {
+@@ -32,4 +44,40 @@ describe('PasscodeLockScreenController.lock', () => {
      expect(mocks.overlay.querySelectorAll('.passcode-lock-screen').length).toBe(1);
      expect(mocks.dispatchEventSingle.mock.calls).toEqual([['app_locked']]);
    });
@@ -1486,5 +1507,21 @@ index 4132ee2..11e1704 100644
 +
 +    PasscodeLockScreenController.unlock();
 +    expect(mocks.release).toHaveBeenCalledTimes(1);
++  });
++});
++
++describe('PasscodeLockScreenController.waitForUnlock', () => {
++  it('drops a key left over from a passcode that is gone, and starts unlocked', async() => {
++    mocks.recall.mockResolvedValue(new Uint8Array(32));
++    mocks.isUsingPasscode.mockResolvedValue(false);
++    const isLockedCallback = vi.fn();
++    // a start of its own: the unlocks above have used this module's up
++    vi.resetModules();
++    const {default: fresh} = await import('@components/passcodeLock/passcodeLockScreenController');
++
++    await fresh.waitForUnlock(isLockedCallback);
++
++    expect(mocks.remember).toHaveBeenCalledWith(null);
++    expect(isLockedCallback).not.toHaveBeenCalled();
 +  });
  });
