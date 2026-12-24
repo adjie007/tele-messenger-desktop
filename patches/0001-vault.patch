@@ -129,7 +129,7 @@ index 9ca7218..0de2efc 100644
      if(
        collapsedCommunityId &&
 diff --git a/src/components/chat/topbar.ts b/src/components/chat/topbar.ts
-index 34ff2e1..f8226aa 100644
+index 34ff2e1..a76b7d1 100644
 --- a/src/components/chat/topbar.ts
 +++ b/src/components/chat/topbar.ts
 @@ -810,6 +810,13 @@ export default class ChatTopbar {
@@ -146,6 +146,42 @@ index 34ff2e1..f8226aa 100644
      }, {
        icon: 'message_crossed',
        text: 'ClearHistory',
+@@ -1511,6 +1518,7 @@ export default class ChatTopbar {
+           peerId: usePeerId,
+           dialog: true,
+           withIcons: !threadId,
++          withMutualContact: true,
+           threadId: threadId,
+           wrapOptions: {middleware},
+           meAsNotes: this.chat.type === ChatType.Saved
+diff --git a/src/components/dialogElement.ts b/src/components/dialogElement.ts
+index a8ddcb0..12e9383 100644
+--- a/src/components/dialogElement.ts
++++ b/src/components/dialogElement.ts
+@@ -170,6 +170,7 @@ export type DialogElementOptions = {
+   loadPromises?: Promise<any>[],
+   fromName?: string,
+   noIcons?: boolean,
++  withMutualContact?: boolean,
+   threadId?: number,
+   monoforumParentPeerId?: PeerId,
+   wrapOptions: WrapSomethingOptions,
+@@ -236,6 +237,7 @@ export class DialogElement {
+     loadPromises,
+     fromName,
+     noIcons,
++    withMutualContact,
+     threadId,
+     monoforumParentPeerId,
+     wrapOptions = {},
+@@ -334,6 +336,7 @@ export class DialogElement {
+       dialog: meAsSaved,
+       onlyFirstName,
+       withIcons: !noIcons,
++      withMutualContact,
+       threadId: isSavedDialog ? undefined : threadId,
+       wrapOptions: titleWrapOptions,
+       iconsColor: hotReloadGuard.appDialogsManager.getPrimaryColor(isActive),
 diff --git a/src/components/dialogsContextMenu.ts b/src/components/dialogsContextMenu.ts
 index 01da011..da2c52c 100644
 --- a/src/components/dialogsContextMenu.ts
@@ -238,6 +274,52 @@ index 9d1cd51..1559dda 100644
          </Tabs.Menu>
        </Tabs.MenuScrollable>
      </Tabs>
+diff --git a/src/components/generateTitleIcons.ts b/src/components/generateTitleIcons.ts
+index d30c864..aa16d40 100644
+--- a/src/components/generateTitleIcons.ts
++++ b/src/components/generateTitleIcons.ts
+@@ -1,6 +1,6 @@
+ import {attachClickEvent} from '@helpers/dom/clickEvent';
+ import {Chat, User} from '@layer';
+-import {i18n} from '@lib/langPack';
++import I18n, {i18n} from '@lib/langPack';
+ import apiManagerProxy from '@lib/apiManagerProxy';
+ import rootScope from '@lib/rootScope';
+ import generateFakeIcon from '@components/generateFakeIcon';
+@@ -18,6 +18,7 @@ export default async function generateTitleIcons({
+   noFakeIcon,
+   noPremiumIcon,
+   noDirectMessagesBadge,
++  mutualContact,
+   peer,
+   wrapOptions,
+   clickableEmojiStatus = false
+@@ -29,6 +30,7 @@ export default async function generateTitleIcons({
+   noFakeIcon?: boolean,
+   noPremiumIcon?: boolean,
+   noDirectMessagesBadge?: boolean,
++  mutualContact?: boolean,
+   clickableEmojiStatus?: boolean,
+   peer?: Chat | User
+ }): Promise<{elements: HTMLElement[]; botVerification?: HTMLElement;}> {
+@@ -104,6 +106,17 @@ export default async function generateTitleIcons({
+     elements.push(generateVerifiedIcon());
+   }
+ 
++  // the server flags oneself as a mutual contact too
++  if(mutualContact && (peer as User.user).pFlags.mutual_contact && !(peer as User.user).pFlags.self) {
++    const span = document.createElement('span');
++    span.classList.add('mutual-contact-icon');
++    span.textContent = '⇄';
++    span.title = I18n.format('Vault.MutualContact', true);
++    span.setAttribute('role', 'img');
++    span.setAttribute('aria-label', span.title);
++    elements.push(span);
++  }
++
+   if(peer?._ === 'channel' && peer.pFlags?.monoforum && !noDirectMessagesBadge) {
+     const span = document.createElement('span');
+     span.append(i18n('ChannelDirectMessages.Badge'));
 diff --git a/src/components/passcodeLock/passcodeLockScreenController.tsx b/src/components/passcodeLock/passcodeLockScreenController.tsx
 index 4319f90..af8d9c9 100644
 --- a/src/components/passcodeLock/passcodeLockScreenController.tsx
@@ -338,6 +420,41 @@ index 4319f90..af8d9c9 100644
      if(this.savedHash) {
        appNavigationController.overrideHash(this.savedHash, true);
      }
+diff --git a/src/components/peerTitle.ts b/src/components/peerTitle.ts
+index 15ee664..2d53bbb 100644
+--- a/src/components/peerTitle.ts
++++ b/src/components/peerTitle.ts
+@@ -28,6 +28,7 @@ export type PeerTitleOptions = {
+   limitSymbols?: number,
+   withIcons?: boolean,
+   withPremiumIcon?: boolean,
++  withMutualContact?: boolean,
+   noPremiumIcon?: boolean,
+   clickableEmojiStatus?: boolean,
+   threadId?: number,
+@@ -223,7 +224,7 @@ export default class PeerTitle {
+           peerId,
+           threadId
+         }),
+-        (this.options.withIcons && generateTitleIcons({peerId, clickableEmojiStatus: this.options.clickableEmojiStatus, noPremiumIcon: this.options.noPremiumIcon, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}})) ||
++        (this.options.withIcons && generateTitleIcons({peerId, clickableEmojiStatus: this.options.clickableEmojiStatus, noPremiumIcon: this.options.noPremiumIcon, mutualContact: this.options.withMutualContact, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}})) ||
+           (this.options.withPremiumIcon && generateTitleIcons({peerId, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}, noVerifiedIcon: true, noFakeIcon: true})),
+         getTopicIconPromise
+       ]);
+diff --git a/src/components/sidebarLeft/contactsList.tsx b/src/components/sidebarLeft/contactsList.tsx
+index 68bf1d8..22dae9a 100644
+--- a/src/components/sidebarLeft/contactsList.tsx
++++ b/src/components/sidebarLeft/contactsList.tsx
+@@ -293,7 +293,8 @@ export default function ContactsList(props: {
+       wrapOptions: {
+         middleware: middlewareHelper.get()
+       },
+-      withStories: true
++      withStories: true,
++      withMutualContact: true
+     });
+ 
+     const {listEl, lastMessageSpan} = dialogElement.dom;
 diff --git a/src/components/sidebarLeft/index.ts b/src/components/sidebarLeft/index.ts
 index 6075c26..45715fb 100644
 --- a/src/components/sidebarLeft/index.ts
@@ -480,13 +597,14 @@ index 4002724..c1ee84d 100644
    readonly VITE_MTPROTO_WORKER: string;
    readonly VITE_MTPROTO_SW: string;
 diff --git a/src/lang.ts b/src/lang.ts
-index 7c2d06a..e31b27f 100644
+index 7c2d06a..305cbeb 100644
 --- a/src/lang.ts
 +++ b/src/lang.ts
-@@ -6084,6 +6084,58 @@ const lang = {
+@@ -6084,6 +6084,59 @@ const lang = {
    'Text.Context.Copy.Email': 'Copy Email',
  
    'PasscodeLock.Title': 'Passcode',
++  'Vault.MutualContact': 'Mutual contact',
 +  'Vault.Title': 'Hidden Chats',
 +  'Vault.Title.SearchKeywords': 'vault, hidden, private, secret, pin, lock, hide chats',
 +  'Vault.Enable': 'Enable Vault',
@@ -1405,6 +1523,24 @@ index 91359cc..de5a40e 100644
          </MediaHeader>
        }
      >
+diff --git a/src/scss/base.scss b/src/scss/base.scss
+index 6890977..6d99b24 100644
+--- a/src/scss/base.scss
++++ b/src/scss/base.scss
+@@ -1468,6 +1468,13 @@ hr {
+   }
+ }
+ 
++.mutual-contact-icon {
++  flex: 0 0 auto;
++  margin-inline-start: .25rem;
++  color: var(--primary-color);
++  font-size: .875rem;
++}
++
+ .verified-icon,
+ .premium-icon,
+ .emoji-status {
 diff --git a/src/stores/folders.ts b/src/stores/folders.ts
 index d0bd502..8165c32 100644
 --- a/src/stores/folders.ts
