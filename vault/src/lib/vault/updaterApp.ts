@@ -1,6 +1,7 @@
 import confirmationPopup from '@components/confirmationPopup';
 import {toastNew} from '@components/toast';
 import {i18n} from '@lib/langPack';
+import {setUpdateStage, updateStage} from '@lib/vault/updateStatus';
 
 type TauriWindow = {__TAURI_INTERNALS__?: {invoke: (cmd: string, args?: unknown) => Promise<unknown>}};
 type UpdateInfo = {version: string, currentVersion: string, notes?: string | null};
@@ -9,7 +10,7 @@ function invoke(cmd: string, args?: unknown) {
   return (window as unknown as TauriWindow).__TAURI_INTERNALS__?.invoke(cmd, args);
 }
 
-let busy = false;
+let askedByUser = false;
 let autoScheduled = false;
 let lastAutoCheck = 0;
 const AUTO_CHECK_INTERVAL = 6 * 60 * 60 * 1000;
@@ -21,6 +22,7 @@ async function check(): Promise<UpdateInfo | null> {
 }
 
 async function promptAndInstall(update: UpdateInfo) {
+  setUpdateStage('prompting');
   try {
     await confirmationPopup({
       title: i18n('Update.Available', [update.version]),
@@ -31,42 +33,43 @@ async function promptAndInstall(update: UpdateInfo) {
     return;
   }
 
+  setUpdateStage('installing');
   toastNew({langPackKey: 'Update.Installing'});
   await invoke('update_install');
 }
 
-export async function checkForUpdates() {
-  if(busy) return;
-  busy = true;
+async function run() {
+  setUpdateStage('checking');
   try {
     const update = await check();
     if(!update) {
-      toastNew({langPackKey: 'Update.UpToDate'});
+      if(askedByUser) toastNew({langPackKey: 'Update.UpToDate'});
       return;
     }
 
     await promptAndInstall(update);
   } catch(err) {
-    console.error('update check failed', (err as Error).message);
-    toastNew({langPackKey: 'Update.Failed'});
+    console.error('update failed', updateStage(), err);
+    // An automatic check stays quiet, but an install was asked for, whoever started the check
+    if(updateStage() === 'installing') toastNew({langPackKey: 'Update.InstallFailed'});
+    else if(askedByUser) toastNew({langPackKey: 'Update.Failed'});
   } finally {
-    busy = false;
+    askedByUser = false;
+    setUpdateStage('idle');
   }
+}
+
+export async function checkForUpdates() {
+  // a click during an automatic check takes it over, so its result is told
+  askedByUser = true;
+  if(updateStage() === 'idle') await run();
 }
 
 async function autoCheckForUpdates(minInterval: number) {
   const now = Date.now();
-  if(busy || now - lastAutoCheck < minInterval) return;
+  if(updateStage() !== 'idle' || now - lastAutoCheck < minInterval) return;
   lastAutoCheck = now;
-  busy = true;
-  try {
-    const update = await check();
-    if(update) await promptAndInstall(update);
-  } catch{
-    // An automatic check stays quiet: the manual one reports why it failed.
-  } finally {
-    busy = false;
-  }
+  await run();
 }
 
 export function scheduleAutoUpdateCheck(delayMs = 10000) {
@@ -76,7 +79,8 @@ export function scheduleAutoUpdateCheck(delayMs = 10000) {
     void autoCheckForUpdates(0);
   }, delayMs);
   setInterval(() => {
-    void autoCheckForUpdates(AUTO_CHECK_INTERVAL);
+    // not AUTO_CHECK_INTERVAL: the first check comes after the timer starts, so the first tick would fall short of it
+    void autoCheckForUpdates(FOCUS_RECHECK_INTERVAL);
   }, AUTO_CHECK_INTERVAL);
   window.addEventListener('focus', () => {
     void autoCheckForUpdates(FOCUS_RECHECK_INTERVAL);

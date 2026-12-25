@@ -682,16 +682,27 @@ index 6ba9559..5872bff 100644
                  if(twoFactorFrozen()) return;
                  setTwoFactorFrozen(true);
 diff --git a/src/components/sidebarLeft/tabs/settings.tsx b/src/components/sidebarLeft/tabs/settings.tsx
-index 321e317..85c7dbc 100644
+index 321e317..b36da72 100644
 --- a/src/components/sidebarLeft/tabs/settings.tsx
 +++ b/src/components/sidebarLeft/tabs/settings.tsx
-@@ -442,6 +442,10 @@ const Settings = () => {
+@@ -40,6 +40,7 @@ import type {WalletStatus} from '@appManagers/appWalletManager';
+ import bigInt from 'big-integer';
+ import {splitGrams} from '@components/wallet/format';
+ import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';
++import {updateStage} from '@lib/vault/updateStatus';
+ 
+ const WALLET_BALANCE_SHOWN_FROM = 10_000_000;
+ /** the Money row's "New" goes four weeks after the wallet came out, 2026-09-29 (Android TextCell.applyNewSpanTimed) */
+@@ -442,6 +443,13 @@ const Settings = () => {
          </Section>
        </Show>
        <Section>
 +        <Row clickable={() => import('@lib/vault/updaterApp').then(({checkForUpdates}) => checkForUpdates())}>
 +          <Row.Icon icon="download" />
 +          <Row.Title>{i18n('Update.Check')}</Row.Title>
++          <Show when={updateStage() === 'checking' || updateStage() === 'installing'}>
++            <Row.Subtitle>{i18n(updateStage() === 'checking' ? 'Update.Checking' : 'Update.Installing')}</Row.Subtitle>
++          </Show>
 +        </Row>
          <Row clickable={openTelegramFaq}>
            <Row.Icon icon="faq_filled" />
@@ -810,10 +821,10 @@ index ef71766..bd6174b 100644
      availableWidth - foldersOffset - layoutLeftWidth - PAGE_CHATS_PADDING * 3;
    const chatWidth = isMobile ? vw : Math.min(chatAvailableWidth, CHAT_WIDTH_MAX);
 diff --git a/src/lang.ts b/src/lang.ts
-index 7c2d06a..05568ab 100644
+index 7c2d06a..2645ef6 100644
 --- a/src/lang.ts
 +++ b/src/lang.ts
-@@ -6084,6 +6084,61 @@ const lang = {
+@@ -6084,6 +6084,63 @@ const lang = {
    'Text.Context.Copy.Email': 'Copy Email',
  
    'PasscodeLock.Title': 'Passcode',
@@ -867,7 +878,9 @@ index 7c2d06a..05568ab 100644
 +  'Update.Available': 'Update %s is available',
 +  'Update.Install': 'Install update',
 +  'Update.Install.Description': 'Tele Messenger %s will be downloaded and installed from GitHub. The app will restart.',
-+  'Update.Installing': 'Installing update...',
++  'Update.Checking': 'Checking for updates...',
++  'Update.Installing': 'Downloading update. The app will restart by itself.',
++  'Update.InstallFailed': 'Could not install the update.',
 +  'Update.Failed': 'Could not check for updates.',
 +  'TeleNotify.ReplyPlaceholder': 'Reply',
 +  'TeleNotify.Send': 'Send',
