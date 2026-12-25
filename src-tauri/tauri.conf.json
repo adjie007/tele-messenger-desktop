@@ -17,6 +17,7 @@
         "minWidth": 400,
         "minHeight": 500,
         "useHttpsScheme": true,
+        "dragDropEnabled": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-background-networking --disable-component-update --disable-default-apps --disable-sync --disable-breakpad --metrics-recording-only --no-first-run --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --js-flags=--max-old-space-size=768"
       }
     ],

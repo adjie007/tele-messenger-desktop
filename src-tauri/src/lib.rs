@@ -40,6 +40,8 @@ fn is_internal(url: &tauri::Url) -> bool {
             url.host_str(),
             Some("tauri.localhost") | Some("127.0.0.1") | Some("localhost")
         ),
+        // A file dropped where the page takes none would otherwise open in place of the app.
+        "file" => false,
         _ => true,
     }
 }
