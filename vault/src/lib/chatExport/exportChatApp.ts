@@ -1,4 +1,5 @@
 import rootScope from '@lib/rootScope';
+import I18n from '@lib/langPack';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import getPeerTitle from '@components/wrappers/getPeerTitle';
 import {toast} from '@components/toast';
@@ -22,8 +23,8 @@ export async function startChatExport(peerId: PeerId): Promise<void> {
   // Read once, bound to the account the export was started on: after a switch it sends nothing instead of exporting the wrong chat.
   const managers = bindManagersToSession(rootScope.managers);
 
-  if(running) return void toast('Ekspor lain masih berjalan.');
-  if(!isDesktopApp()) return void toast('Ekspor chat hanya tersedia di aplikasi desktop.');
+  if(running) return void toast(I18n.format('ExportChat.Busy', true));
+  if(!isDesktopApp()) return void toast(I18n.format('ExportChat.DesktopOnly', true));
   running = true;
 
   let releaseCapture: (() => void) | undefined;
@@ -34,21 +35,21 @@ export async function startChatExport(peerId: PeerId): Promise<void> {
     // a private chat's protection is known only from its full profile
     await managers.appProfileManager.getProfileByPeerId(peerId);
     if(await managers.appPeersManager.noForwards(peerId)) {
-      return void toast('Chat ini membatasi penyimpanan konten, jadi tidak bisa diekspor.');
+      return void toast(I18n.format('ExportChat.Restricted', true));
     }
 
     const titles = new Map<PeerId, string>();
     const titleOf = async(id: PeerId) => {
       let title = titles.get(id);
       if(title === undefined) {
-        title = (await getPeerTitle({peerId: id, plainText: true, managers, useManagers: true})) || 'Tanpa nama';
+        title = (await getPeerTitle({peerId: id, plainText: true, managers, useManagers: true})) || I18n.format('ExportChat.NoName', true);
         titles.set(id, title);
       }
       return title;
     };
 
     const chatTitle = await titleOf(peerId);
-    const defaultName = `${sanitizeFileName(`Tele Messenger - ${chatTitle}`).slice(0, 120) || 'Ekspor chat'}.zip`;
+    const defaultName = `${sanitizeFileName(`Tele Messenger - ${chatTitle}`).slice(0, 120) || I18n.format('ExportChat.FileName', true)}.zip`;
     const sink = await pickSaveSink(defaultName);
     if(!sink) return;
 
@@ -83,17 +84,17 @@ export async function startChatExport(peerId: PeerId): Promise<void> {
       await sink.abort().catch(() => {});
       if((error as Error)?.name === 'AbortError') {
         dialog.close();
-        toast('Ekspor dibatalkan. Berkas yang belum selesai sudah dihapus.');
+        toast(I18n.format('ExportChat.Cancelled', true));
       } else {
         console.error('chat export failed', (error as {type?: string})?.type || (error as Error)?.message);
-        dialog.fail('Ekspor gagal. Periksa koneksi lalu coba lagi. Berkas yang belum selesai sudah dihapus.');
+        dialog.fail(I18n.format('ExportChat.Failed', true));
       }
     } finally {
       await spool.dispose();
     }
   } catch(error) {
     console.error('chat export could not start', (error as Error)?.message);
-    toast('Ekspor chat tidak dapat dimulai.');
+    toast(I18n.format('ExportChat.NotStarted', true));
   } finally {
     releaseCapture?.();
     running = false;

@@ -1,4 +1,5 @@
 import type {ExportProgress, ExportSummary} from '@lib/chatExport/exportRunner';
+import I18n from '@lib/langPack';
 
 export type ExportDialog = {
   signal: AbortSignal,
@@ -17,13 +18,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text?:
 }
 
 export function describeProgress(p: ExportProgress) {
-  const count = p.total ? `${p.messages} dari ${p.total} pesan` : `${p.messages} pesan`;
+  const count = p.total ? I18n.format('ExportChat.CountOf', true, [p.messages, p.total]) : I18n.format('ExportChat.Count', true, [p.messages]);
   switch(p.phase) {
-    case 'waiting': return `Menunggu batas laju server (${p.waitSeconds} detik), lalu dilanjutkan otomatis…`;
-    case 'media': return `Mengunduh berkas: ${p.file?.replace(/^media\//, '') ?? ''}`;
-    case 'writing': return 'Menyusun index.html…';
-    case 'done': return 'Selesai.';
-    default: return `Membaca riwayat: ${count}`;
+    case 'waiting': return I18n.format('ExportChat.Waiting', true, [p.waitSeconds]);
+    case 'media': return I18n.format('ExportChat.Downloading', true, [p.file?.replace(/^media\//, '') ?? '']);
+    case 'writing': return I18n.format('ExportChat.Writing', true);
+    case 'done': return I18n.format('ExportChat.Done', true);
+    default: return I18n.format('ExportChat.Reading', true, [count]);
   }
 }
 
@@ -38,17 +39,17 @@ export function showExportDialog(title: string): ExportDialog {
   card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-labelledby', 'chat-export-title');
 
-  const heading = el('div', 'font-size:18px;font-weight:600;overflow-wrap:anywhere', 'Ekspor chat');
+  const heading = el('div', 'font-size:18px;font-weight:600;overflow-wrap:anywhere', I18n.format('ExportChat.Title', true));
   heading.id = 'chat-export-title';
   const subtitle = el('div', 'color:var(--secondary-text-color,#707579);overflow-wrap:anywhere', title);
-  const status = el('div', 'min-height:2.8em;overflow-wrap:anywhere', 'Memulai…');
+  const status = el('div', 'min-height:2.8em;overflow-wrap:anywhere', I18n.format('ExportChat.Starting', true));
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
   const track = el('div', 'height:6px;border-radius:3px;background:var(--light-secondary-text-color,rgba(127,127,127,.3));overflow:hidden');
   const bar = el('div', 'height:100%;width:0;background:var(--primary-color,#14b8a6);transition:width .2s');
   track.append(bar);
   const stats = el('div', 'font-size:13px;color:var(--secondary-text-color,#707579)');
-  const button = el('button', 'align-self:flex-end;padding:8px 18px;border:0;border-radius:8px;background:transparent;color:var(--primary-color,#14b8a6);font:inherit;font-weight:600;cursor:pointer;text-transform:uppercase', 'Batal');
+  const button = el('button', 'align-self:flex-end;padding:8px 18px;border:0;border-radius:8px;background:transparent;color:var(--primary-color,#14b8a6);font:inherit;font-weight:600;cursor:pointer;text-transform:uppercase', I18n.format('ExportChat.Cancel', true));
   button.type = 'button';
   card.append(heading, subtitle, status, track, stats, button);
   overlay.append(card);
@@ -64,7 +65,7 @@ export function showExportDialog(title: string): ExportDialog {
   const cancel = () => {
     if(ended) return close();
     button.disabled = true;
-    status.textContent = 'Membatalkan…';
+    status.textContent = I18n.format('ExportChat.Cancelling', true);
     controller.abort();
   };
   const onKey = (event: KeyboardEvent) => {
@@ -81,7 +82,7 @@ export function showExportDialog(title: string): ExportDialog {
     status.textContent = text;
     status.style.color = isError ? 'var(--danger-color,#e53935)' : '';
     button.disabled = false;
-    button.textContent = 'Tutup';
+    button.textContent = I18n.format('ExportChat.Close', true);
     button.focus();
   };
 
@@ -91,12 +92,15 @@ export function showExportDialog(title: string): ExportDialog {
       if(ended || controller.signal.aborted) return;
       status.textContent = describeProgress(progress);
       if(progress.total) bar.style.width = `${Math.min(100, progress.messages / progress.total * 100)}%`;
-      stats.textContent = `Berkas media: ${progress.media}${progress.mediaSkipped ? `, dilewati: ${progress.mediaSkipped}` : ''}`;
+      stats.textContent = progress.mediaSkipped ?
+        I18n.format('ExportChat.StatsSkipped', true, [progress.media, progress.mediaSkipped]) :
+        I18n.format('ExportChat.Stats', true, [progress.media]);
     },
     finish(summary, fileName) {
       bar.style.width = '100%';
       stats.textContent = '';
-      end(`Selesai. ${summary.messages} pesan dan ${summary.media} berkas media disimpan ke ${fileName}.${summary.mediaSkipped ? ` ${summary.mediaSkipped} berkas dilewati (terlalu besar atau gagal diunduh); keterangannya ada di index.html.` : ''}`);
+      const done = I18n.format('ExportChat.Summary', true, [summary.messages, summary.media, fileName]);
+      end(summary.mediaSkipped ? `${done} ${I18n.format('ExportChat.SummarySkipped', true, [summary.mediaSkipped])}` : done);
     },
     fail(message) {
       end(message, true);

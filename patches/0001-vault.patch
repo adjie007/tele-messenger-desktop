@@ -317,22 +317,84 @@ index 01da011..da2c52c 100644
      this.managers.appMessagesManager.editForumTopic({
        peerId: this.peerId,
 diff --git a/src/components/foldersTabs.tsx b/src/components/foldersTabs.tsx
-index 9d1cd51..1559dda 100644
+index 9d1cd51..13e275e 100644
 --- a/src/components/foldersTabs.tsx
 +++ b/src/components/foldersTabs.tsx
-@@ -11,9 +11,9 @@ export default function FoldersTabs(props: {
+@@ -2,33 +2,64 @@ import Badge from '@components/badge';
+ import Tabs from '@components/tabs';
+ import FolderTitleTsx from '@components/folderTitleTsx';
+ import {FOLDER_ID_ALL} from '@lib/appManagers/constants';
+-import {i18n} from '@lib/langPack';
++import {i18n, I18n} from '@lib/langPack';
++import {folderGlyphKey, resolveFolderIcon} from '@lib/vault/folderIcons';
++import {useFolderTabsMode} from '@lib/vault/folderTabsMode';
++import FolderTabIcon from '@components/vault/folderTabIcon';
+ import useFolders from '@stores/folders';
+-import {For} from 'solid-js';
++import {createEffect, createMemo, For, Show} from 'solid-js';
+ 
+ export default function FoldersTabs(props: {
+   scrollableProps?: Partial<Parameters<typeof Tabs.MenuScrollable>[0]>,
    menuProps?: Partial<Parameters<typeof Tabs.Menu>[0]>,
    gradientProps?: Parameters<typeof Tabs.MenuGradient>[0]
  }) {
 -  const {folderItems} = useFolders();
 +  const {visibleFolderItems} = useFolders();
++
++  const mode = useFolderTabsMode();
++
++  const Tab = (item: ReturnType<typeof visibleFolderItems>[number]) => {
++    const resolved = createMemo(() => resolveFolderIcon(item.filter));
++    const showIcon = () => mode() !== 'name';
++    const showTitle = () => mode() !== 'icon';
++    // without an icon beside it the title is shown as written, emoji and all
++    const shownTitle = () => showIcon() ? resolved().title : item.filter.title;
  
 -  const Tab = (item: typeof folderItems[0]) => {
-+  const Tab = (item: ReturnType<typeof visibleFolderItems>[number]) => {
      const title = () => {
        if(item.id === FOLDER_ID_ALL) {
          return i18n('FilterAllChatsShort');
-@@ -44,7 +44,7 @@ export default function FoldersTabs(props: {
+       }
+ 
+-      return <FolderTitleTsx title={item.filter.title} textColor="secondary-text-color" />;
++      return <FolderTitleTsx title={shownTitle()} textColor="secondary-text-color" />;
+     };
+ 
++    let tab: HTMLDivElement;
++    createEffect(() => {
++      if(showTitle()) {
++        tab.removeAttribute('title');
++        tab.removeAttribute('aria-label');
++        return;
++      }
++
++      const name = item.id === FOLDER_ID_ALL ?
++        I18n.format('FilterAllChatsShort', true) :
++        item.filter.title.text;
++      tab.title = name;
++      tab.setAttribute('aria-label', name);
++    });
++
+     return (
+       <Tabs.MenuTab
+-        ref={(ref) => ref.dataset.filterId = '' + item.filter.id}
++        ref={(ref) => (tab = ref).dataset.filterId = '' + item.filter.id}
+       >
+-        <span class="text-super" dir="auto">
+-          {title()}
+-        </span>
++        <Show when={showIcon()}>
++          <FolderTabIcon icon={resolved().icon} fallback={folderGlyphKey(item.filter)} dontAnimate={!!(item.filter as any).pFlags?.title_noanimate} />
++        </Show>
++        <Show when={showTitle() && (item.id === FOLDER_ID_ALL || shownTitle().text)}>
++          <span class="text-super" dir="auto">
++            {title()}
++          </span>
++        </Show>
+         <Badge
+           tag="div"
+           size={20}
+@@ -44,7 +75,7 @@ export default function FoldersTabs(props: {
        {props.gradientProps && <Tabs.MenuGradient {...props.gradientProps} />}
        <Tabs.MenuScrollable {...(props.scrollableProps || {})}>
          <Tabs.Menu {...(props.menuProps || {})}>
@@ -541,6 +603,130 @@ index 68bf1d8..22dae9a 100644
      });
  
      const {listEl, lastMessageSpan} = dialogElement.dom;
+diff --git a/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx b/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx
+index 6a3283a..1ffe747 100644
+--- a/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx
++++ b/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx
+@@ -1,4 +1,4 @@
+-import {createComputed, createEffect, createMemo, createSignal, Show} from 'solid-js';
++import {createEffect, createMemo, Show} from 'solid-js';
+ import buttonKeyDown from '@helpers/solid/buttonKeyDown';
+ import Modes from '@config/modes';
+ import {keepMe} from '@helpers/keepMe';
+@@ -6,15 +6,22 @@ import createMiddleware from '@helpers/solid/createMiddleware';
+ import {CustomEmojiRendererElement} from '@lib/customEmoji/renderer';
+ import {useHotReloadGuard} from '@lib/solidjs/hotReloadGuard';
+ import Badge from '@components/badge';
++import {FOLDER_ID_ALL} from '@appManagers/constants';
++import {I18n} from '@lib/langPack';
+ import {IconTsx} from '@components/iconTsx';
+ import ripple from '@components/ripple';
+-import FolderAnimatedIcon from '@components/sidebarLeft/foldersSidebarContent/folderAnimatedIcon';
+ import {FolderItemPayload} from '@components/sidebarLeft/foldersSidebarContent/types';
++import type {MyDialogFilter} from '@lib/storages/filters';
++import {folderGlyphKey, resolveFolderIcon} from '@lib/vault/folderIcons';
++import {useFolderTabsMode} from '@lib/vault/folderTabsMode';
++import FolderTabIcon from '@components/vault/folderTabIcon';
+ 
+ keepMe(ripple);
+ 
+ 
+ type FolderItemProps = FolderItemPayload & {
++  // a folder's item follows the folder tabs setting; the menu buttons have no folder
++  filter?: MyDialogFilter,
+   ref?: (el: HTMLDivElement | null) => void,
+   class?: string,
+   selected?: boolean,
+@@ -22,26 +29,29 @@ type FolderItemProps = FolderItemPayload & {
+   'aria-label'?: string
+ };
+ 
+-const ICON_SIZE = 30;
+-
+ export default function FolderItem(props: FolderItemProps) {
+-  const {rootScope, wrapFolderTitle} = useHotReloadGuard();
++  const {wrapFolderTitle} = useHotReloadGuard();
+ 
+-  const [failedToFetchIconDoc, setFailedToFetchIconDoc] = createSignal(false);
++  const mode = useFolderTabsMode();
++  const showIcon = () => !props.filter || mode() !== 'name';
++  const showName = () => !props.filter || mode() !== 'icon';
++  const nameOnHover = () => {
++    if(showName()) return undefined;
++    return props.filter.id === FOLDER_ID_ALL ? I18n.format('FilterAllChats', true) : props.filter.title.text;
++  };
+ 
+   const hasNotifications = () => !!props.notifications?.count;
+ 
+-  const hasCustomIcon = () => props.iconDocId || props.emojiIcon;
+-  const showCustomIcon = () => hasCustomIcon() && !failedToFetchIconDoc();
+ 
+   const title = createMemo(() => {
+     if(props.name) return props.name;
+-    if(!props.title) return;
++    const text = props.filter && mode() === 'name' ? props.filter.title : props.title;
++    if(!text) return;
+ 
+     const middleware = createMiddleware().get();
+ 
+     const span = document.createElement('span');
+-    const fragment = wrapFolderTitle(props.title, middleware, true);
++    const fragment = wrapFolderTitle(text, middleware, true);
+ 
+     createEffect(() => {
+       const renderer: CustomEmojiRendererElement = span.querySelector('custom-emoji-renderer-element');
+@@ -53,10 +63,6 @@ export default function FolderItem(props: FolderItemProps) {
+     return span;
+   });
+ 
+-  createComputed(() => {
+-    hasCustomIcon() && setFailedToFetchIconDoc(false);
+-  });
+-
+   return (
+     <div
+       use:ripple
+@@ -70,7 +76,8 @@ export default function FolderItem(props: FolderItemProps) {
+       }}
+       role="button"
+       tabindex={Modes.a11y ? 0 : undefined}
+-      aria-label={props['aria-label']}
++      title={nameOnHover()}
++      aria-label={props['aria-label'] ?? nameOnHover()}
+       aria-pressed={props.selected ? 'true' : undefined}
+       {...(props.id !== undefined ?
+         {'data-filter-id': props.id} :
+@@ -79,22 +86,15 @@ export default function FolderItem(props: FolderItemProps) {
+       onClick={props.onClick}
+       onKeyDown={buttonKeyDown}
+     >
+-      <Show
+-        when={showCustomIcon()}
+-        fallback={<IconTsx icon={props.icon} class="folders-sidebar__folder-item-icon" />}
+-      >
+-        <FolderAnimatedIcon
+-          docId={props.iconDocId}
+-          emoji={props.emojiIcon}
+-          color={props.selected ? 'primary-color' : 'folders-sidebar-item-color'}
+-          managers={rootScope.managers}
+-          size={ICON_SIZE}
+-          class="folders-sidebar__folder-item-animated-icon"
+-          onFail={() => setFailedToFetchIconDoc(true)}
+-          dontAnimate={props.dontAnimate}
+-        />
++      <Show when={showIcon()}>
++        <Show
++          when={props.filter}
++          fallback={<IconTsx icon={props.icon} class="folders-sidebar__folder-item-icon" />}
++        >
++          <FolderTabIcon icon={resolveFolderIcon(props.filter).icon} fallback={folderGlyphKey(props.filter)} dontAnimate={props.dontAnimate} size={28} color={props.selected ? 'primary-color' : 'folders-sidebar-item-color'} />
++        </Show>
+       </Show>
+-      <Show when={title()}>
++      <Show when={showName() && title()}>
+         <div class="folders-sidebar__folder-item-name" dir="auto">{title()}</div>
+       </Show>
+       <Show when={hasNotifications()}>
 diff --git a/src/components/sidebarLeft/index.ts b/src/components/sidebarLeft/index.ts
 index 6075c26..22ce95a 100644
 --- a/src/components/sidebarLeft/index.ts
@@ -666,6 +852,88 @@ index 6ff65f2..0c8b7e5 100644
          clearTooltipVisible();
        });
      }}
+diff --git a/src/components/sidebarLeft/tabs/chatFolders.tsx b/src/components/sidebarLeft/tabs/chatFolders.tsx
+index 7064917..be700bc 100644
+--- a/src/components/sidebarLeft/tabs/chatFolders.tsx
++++ b/src/components/sidebarLeft/tabs/chatFolders.tsx
+@@ -31,6 +31,7 @@ import CheckboxFieldTsx from '@components/checkboxFieldTsx';
+ import {FolderTagColorDot} from '@components/folderTags/folderTag';
+ import {getFolderTagColor, useFolderTagsShown} from '@stores/folderTags';
+ import usePremiumFeaturesHidden from '@stores/premiumFeaturesHidden';
++import FolderTabsSettings from '@components/vault/folderTabsSettings';
+ 
+ type FolderRow = {
+   container: HTMLElement,
+@@ -467,6 +468,7 @@ const ChatFolders: Component = () => {
+           </Row>
+         </Section>
+       </Show>
++      <FolderTabsSettings />
+       <Section name="FiltersView">
+         <form>
+           <Row>
+diff --git a/src/components/sidebarLeft/tabs/editFolder.tsx b/src/components/sidebarLeft/tabs/editFolder.tsx
+index 7a54f12..6fcb667 100644
+--- a/src/components/sidebarLeft/tabs/editFolder.tsx
++++ b/src/components/sidebarLeft/tabs/editFolder.tsx
+@@ -40,6 +40,8 @@ import {mountSolidComponent} from '@helpers/solid/wrapSolidComponent';
+ import FolderTagColorSection, {getNewFolderTagColor} from '@components/folderTags/folderTagColorSection';
+ import {getFolderTagColor, useFolderTagsShown} from '@stores/folderTags';
+ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
++import {folderIconKey, type FolderIconKey} from '@lib/vault/folderIcons';
++import FolderIconPicker from '@components/vault/folderIconPicker';
+ 
+ type EditFolderButton = {
+   icon: Icon,
+@@ -66,6 +68,7 @@ const EditFolder: Component = () => {
+   let showMoreClicked: {[key in 'includePeerIds' | 'excludePeerIds']?: boolean} = {};
+   const [tagTitle, setTagTitle] = createSignal<TextWithEntities>();
+   const [tagColor, setTagColor] = createSignal<number>();
++  const [iconKey, setIconKey] = createSignal<FolderIconKey>();
+ 
+   const editCheckForChange = () => {
+     if(type === 'edit') {
+@@ -225,6 +228,7 @@ const EditFolder: Component = () => {
+ 
+     setTagTitle(filter.title);
+     setTagColor(getFolderTagColor(filter));
++    setIconKey(folderIconKey((filter as DialogFilter.dialogFilter).emoticon));
+ 
+     if(!firstTime) {
+       onEditOpen();
+@@ -322,6 +326,24 @@ const EditFolder: Component = () => {
+     </Section>
+   ) as HTMLElement;
+ 
++  const iconSection = mountSolidComponent(() => (
++    <Section name="Tele.FolderIcon">
++      <FolderIconPicker
++        selected={iconKey()}
++        onPick={(emoticon) => {
++          if(emoticon === undefined) {
++            delete (filter as DialogFilter.dialogFilter).emoticon;
++          } else {
++            (filter as DialogFilter.dialogFilter).emoticon = emoticon;
++          }
++
++          setIconKey(folderIconKey(emoticon));
++          editCheckForChange();
++        }}
++      />
++    </Section>
++  ), tab.middlewareHelper.get()).element;
++
+   const generateList = (
+     className: string,
+     h2Text: LangPackKey,
+@@ -432,6 +454,7 @@ const EditFolder: Component = () => {
+     stickerContainer,
+     caption,
+     inputSection,
++    iconSection,
+     includePeerIds,
+     excludePeerIds,
+     tagColorSection,
 diff --git a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
 index 6ba9559..5872bff 100644
 --- a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
@@ -821,10 +1089,10 @@ index ef71766..bd6174b 100644
      availableWidth - foldersOffset - layoutLeftWidth - PAGE_CHATS_PADDING * 3;
    const chatWidth = isMobile ? vw : Math.min(chatAvailableWidth, CHAT_WIDTH_MAX);
 diff --git a/src/lang.ts b/src/lang.ts
-index 7c2d06a..2645ef6 100644
+index 7c2d06a..2521a0a 100644
 --- a/src/lang.ts
 +++ b/src/lang.ts
-@@ -6084,6 +6084,63 @@ const lang = {
+@@ -6084,6 +6084,92 @@ const lang = {
    'Text.Context.Copy.Email': 'Copy Email',
  
    'PasscodeLock.Title': 'Passcode',
@@ -884,7 +1152,36 @@ index 7c2d06a..2645ef6 100644
 +  'Update.Failed': 'Could not check for updates.',
 +  'TeleNotify.ReplyPlaceholder': 'Reply',
 +  'TeleNotify.Send': 'Send',
-+  'ExportChat.Menu': 'Ekspor Chat ke HTML',
++  'Tele.FolderTabs': 'Folder tabs',
++  'Tele.FolderTabs.Icon': 'Icon only',
++  'Tele.FolderTabs.IconName': 'Icon and name',
++  'Tele.FolderTabs.Name': 'Name only',
++  'Tele.FolderIcon': 'Folder icon',
++  'ExportChat.Menu': 'Export chat to HTML',
++  'ExportChat.Title': 'Export chat',
++  'ExportChat.Starting': 'Starting…',
++  'ExportChat.Cancel': 'Cancel',
++  'ExportChat.Cancelling': 'Cancelling…',
++  'ExportChat.Close': 'Close',
++  'ExportChat.Waiting': 'Waiting for the server rate limit (%s s), then continuing automatically…',
++  'ExportChat.Downloading': 'Downloading file: %s',
++  'ExportChat.Writing': 'Writing index.html…',
++  'ExportChat.Done': 'Done.',
++  'ExportChat.Reading': 'Reading history: %s',
++  'ExportChat.Count': '%s messages',
++  'ExportChat.CountOf': '%1$s of %2$s messages',
++  'ExportChat.Stats': 'Media files: %s',
++  'ExportChat.StatsSkipped': 'Media files: %1$s, skipped: %2$s',
++  'ExportChat.Summary': 'Done. %1$s messages and %2$s media files saved to %3$s.',
++  'ExportChat.SummarySkipped': '%s files skipped (too large or the download failed); details are in index.html.',
++  'ExportChat.Busy': 'Another export is still running.',
++  'ExportChat.DesktopOnly': 'Chat export is available only in the desktop app.',
++  'ExportChat.Restricted': 'This chat restricts saving content, so it cannot be exported.',
++  'ExportChat.NoName': 'No name',
++  'ExportChat.FileName': 'Chat export',
++  'ExportChat.Cancelled': 'Export cancelled. The unfinished file was deleted.',
++  'ExportChat.Failed': 'Export failed. Check your connection and try again. The unfinished file was deleted.',
++  'ExportChat.NotStarted': 'Chat export could not start.',
    'PasscodeLock.Item.Title': 'Passcode Lock',
    'PasscodeLock.Item.On': 'On',
    'PasscodeLock.Item.Off': 'Off',
@@ -1376,10 +1673,16 @@ index 43b34f4..4066d78 100644
      }, false);
  
 diff --git a/src/lib/langPack.ts b/src/lib/langPack.ts
-index a4251fa..bd5f500 100644
+index a4251fa..9604111 100644
 --- a/src/lib/langPack.ts
 +++ b/src/lib/langPack.ts
-@@ -160,6 +160,25 @@ namespace I18n {
+@@ -1,4 +1,5 @@
+ import type lang from '@/lang';
++import {applyTranslations} from '@lib/vault/lang';
+ import type langSign from '@/langSign';
+ import langPackLocalVersion from '@/langPackLocalVersion';
+ import type {State} from '@config/state';
+@@ -160,6 +161,27 @@ namespace I18n {
        if(!langPack) {
          langPack = await loadLocalLangPack();
          langPack = await saveLangPack(langPack, false);
@@ -1402,9 +1705,19 @@ index a4251fa..bd5f500 100644
 +          if(existing === -1) langPack.strings.push(localString);
 +          else langPack.strings[existing] = localString;
 +        }
++
++        applyTranslations(langPack.strings, langPack.lang_code);
        }
  
        setLangCode(langPack.lang_code);
+@@ -277,6 +299,7 @@ namespace I18n {
+       if(!TEST_LOCAL) pushLocal();
+       strings = strings.concat(...[langPack1.strings, langPack2.strings].filter(Boolean));
+       if(TEST_LOCAL) pushLocal();
++      applyTranslations(strings, langCode);
+ 
+       langPack1.strings = strings;
+       langPack1.countries = countries;
 diff --git a/src/lib/mainWorker/index.worker.ts b/src/lib/mainWorker/index.worker.ts
 index a0bfd51..034d96c 100644
 --- a/src/lib/mainWorker/index.worker.ts
@@ -1852,7 +2165,7 @@ index 767c9bc..d35921a 100644
      --topbar-close-active-size: 2.5rem;
      --topbar-avatar-active-size: 2.625rem;
 diff --git a/src/scss/partials/_leftSidebar.scss b/src/scss/partials/_leftSidebar.scss
-index 60b88d9..505daee 100644
+index 60b88d9..5cf5ab3 100644
 --- a/src/scss/partials/_leftSidebar.scss
 +++ b/src/scss/partials/_leftSidebar.scss
 @@ -271,16 +271,6 @@
@@ -1881,7 +2194,7 @@ index 60b88d9..505daee 100644
      body:has(> #page-chats > #main-columns > #column-left.is-collapsed.has-open-tabs) &:not(.force-hide) {
        opacity: 1;
        pointer-events: initial;
-@@ -1463,3 +1453,31 @@
+@@ -1463,3 +1453,103 @@
  #chats-archived-container {
    background-color: var(--surface-color);
  }
@@ -1911,6 +2224,78 @@ index 60b88d9..505daee 100644
 +
 +  html[dir="rtl"] & {
 +    scale: 1;
++  }
++}
++
++// folder tab icons: beside the name on the top tabs, above it in the sidebar
++.folder-tab-icon {
++  display: inline-flex;
++  flex: none;
++  align-items: center;
++  justify-content: center;
++  inline-size: 1.25rem;
++  block-size: 1.25rem;
++
++  .folder-glyph {
++    inline-size: 100%;
++    block-size: 100%;
++  }
++
++  .folder-tab-icon-emoji {
++    font-size: 1.125rem;
++    line-height: 1.25rem;
++  }
++
++  & + .text-super {
++    margin-inline-start: .375rem;
++  }
++
++  .folders-sidebar__folder-item & {
++    inline-size: 1.75rem;
++    block-size: 1.75rem;
++
++    .folder-tab-icon-emoji {
++      font-size: 1.5rem;
++      line-height: 1.75rem;
++    }
++  }
++}
++
++.folder-icon-picker {
++  display: grid;
++  grid-template-columns: repeat(7, 1fr);
++  justify-items: center;
++  gap: .25rem;
++  padding: .25rem .5rem;
++
++  &-item {
++    display: flex;
++    align-items: center;
++    justify-content: center;
++    inline-size: 2.75rem;
++    max-inline-size: 100%;
++    aspect-ratio: 1;
++    padding: 0;
++    border: 0;
++    border-radius: 50%;
++    background: none;
++    color: var(--secondary-text-color);
++    cursor: pointer;
++
++    &:hover,
++    &:focus-visible {
++      background-color: var(--light-secondary-text-color);
++    }
++
++    &[aria-pressed='true'] {
++      color: var(--primary-color);
++      background-color: var(--light-primary-color);
++    }
++
++    .folder-glyph {
++      inline-size: 1.5rem;
++      block-size: 1.5rem;
++    }
 +  }
 +}
 diff --git a/src/scss/variables.scss b/src/scss/variables.scss

@@ -9,7 +9,7 @@
     "tweb:setup": "node scripts/setup-tweb.mjs",
     "tweb:apply": "node scripts/tweb-overlay.mjs apply",
     "tweb:save": "node scripts/tweb-overlay.mjs save",
-    "tweb:test": "node scripts/tweb-overlay.mjs apply && pnpm --dir tweb exec vitest run src/tests/vault src/tests/chatExport"
+    "tweb:test": "node scripts/tweb-overlay.mjs apply && pnpm --dir tweb exec vitest run --mode production src/tests/vault src/tests/chatExport"
   },
   "devDependencies": {
     "@fontsource/inter": "^5.3.2",
