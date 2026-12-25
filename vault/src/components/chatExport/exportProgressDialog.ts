@@ -1,4 +1,3 @@
-import {formatSize} from '@lib/chatExport/htmlWriter';
 import type {ExportProgress, ExportSummary} from '@lib/chatExport/exportRunner';
 
 export type ExportDialog = {
@@ -107,4 +106,3 @@ export function showExportDialog(title: string): ExportDialog {
 }
 
 export const MAX_MEDIA_BYTES = 512 * 1024 * 1024;
-export const MAX_MEDIA_LABEL = formatSize(MAX_MEDIA_BYTES);

@@ -129,10 +129,41 @@ index 9ca7218..0de2efc 100644
      if(
        collapsedCommunityId &&
 diff --git a/src/components/chat/topbar.ts b/src/components/chat/topbar.ts
-index 34ff2e1..a76b7d1 100644
+index 34ff2e1..56254b6 100644
 --- a/src/components/chat/topbar.ts
 +++ b/src/components/chat/topbar.ts
-@@ -810,6 +810,13 @@ export default class ChatTopbar {
+@@ -1,7 +1,6 @@
+ import type {Channel} from '@appManagers/appChatsManager';
+ import type {AppSidebarRight} from '@components/sidebarRight';
+ import type Chat from '@components/chat/chat';
+-import {LEFT_COLUMN_ACTIVE_CLASSNAME} from '@lib/appColumns';
+ import mediaSizes, {ScreenSize} from '@helpers/mediaSizes';
+ import rootScope, {BroadcastEvents} from '@lib/rootScope';
+ import ButtonIcon from '@components/buttonIcon';
+@@ -257,9 +256,7 @@ export default class ChatTopbar {
+         return;
+       } else {
+         const avatar = findUpAvatar(e.target);
+-        if(mediaSizes.activeScreen === ScreenSize.medium && document.body.classList.contains(LEFT_COLUMN_ACTIVE_CLASSNAME)) {
+-          onBtnBackClick();
+-        } else if(avatar) {
++        if(avatar) {
+           if(avatar.classList.contains('has-stories')) {
+             return;
+           }
+@@ -286,6 +283,11 @@ export default class ChatTopbar {
+         return;
+       }
+ 
++      if(this.isChatListToggle()) {
++        hotReloadGuard.appSidebarLeft.toggleCollapsed();
++        return;
++      }
++
+       this.chat.pop();
+     };
+ 
+@@ -810,6 +812,13 @@ export default class ChatTopbar {
          showPeerReport(this.peerId);
        },
        verify: this.verifyIfCanReportChat
@@ -146,7 +177,43 @@ index 34ff2e1..a76b7d1 100644
      }, {
        icon: 'message_crossed',
        text: 'ClearHistory',
-@@ -1511,6 +1518,7 @@ export default class ChatTopbar {
+@@ -1149,6 +1158,7 @@ export default class ChatTopbar {
+   };
+ 
+   private onChangeScreen = (from: ScreenSize, to: ScreenSize) => {
++    this.updateBackButton();
+     this.onResize();
+   };
+ 
+@@ -1440,10 +1450,26 @@ export default class ChatTopbar {
+       });
+ 
+       this.container.classList.toggle('show-back-button', needArrowBack);
+-      this.setBackIcon(fromNews ? 'close' : 'left');
++      this.updateBackButton();
+     };
+   }
+ 
++  // Above the handheld width the arrow has nothing to go back to on the first chat: it collapses and expands the list
++  private isChatListToggle() {
++    return !mediaSizes.isMobile &&
++      this.chat.appImManager.chats.indexOf(this.chat) <= 0 &&
++      !this.container.classList.contains('show-back-button');
++  }
++
++  private updateBackButton() {
++    if(this.chat.isPreview) return;
++
++    const isToggle = this.isChatListToggle();
++    this.btnBack.classList.toggle('is-list-toggle', isToggle);
++    this.btnBack.setAttribute('aria-label', I18n.format(isToggle ? 'Vault.ToggleChatList' : 'Close', true));
++    this.setBackIcon(this.chat.fromNews ? 'close' : (isToggle ? 'rightpanel' : 'left'));
++  }
++
+   private setBackIcon(icon: Icon) {
+     if(this.chat.isPreview || this.backIcon === icon) {
+       return;
+@@ -1511,6 +1537,7 @@ export default class ChatTopbar {
            peerId: usePeerId,
            dialog: true,
            withIcons: !threadId,
@@ -320,6 +387,25 @@ index d30c864..aa16d40 100644
    if(peer?._ === 'channel' && peer.pFlags?.monoforum && !noDirectMessagesBadge) {
      const span = document.createElement('span');
      span.append(i18n('ChannelDirectMessages.Badge'));
+diff --git a/src/components/news/news.module.scss b/src/components/news/news.module.scss
+index 1dfd274..f66c4c3 100644
+--- a/src/components/news/news.module.scss
++++ b/src/components/news/news.module.scss
+@@ -39,14 +39,6 @@ $two-columns-from: 48rem;
+   position: absolute;
+   inset-block: 0;
+   inset-inline: $column-center-docked-shift;
+-
+-  @include respond-to(floating-left-sidebar) {
+-    inset-inline: 0;
+-
+-    :global(body.is-left-column-shown) & {
+-      inset-inline-end: $column-center-floating-shift;
+-    }
+-  }
+   z-index: 2;
+   overflow: hidden;
+   pointer-events: auto;
 diff --git a/src/components/passcodeLock/passcodeLockScreenController.tsx b/src/components/passcodeLock/passcodeLockScreenController.tsx
 index 4319f90..af8d9c9 100644
 --- a/src/components/passcodeLock/passcodeLockScreenController.tsx
@@ -456,10 +542,24 @@ index 68bf1d8..22dae9a 100644
  
      const {listEl, lastMessageSpan} = dialogElement.dom;
 diff --git a/src/components/sidebarLeft/index.ts b/src/components/sidebarLeft/index.ts
-index 6075c26..45715fb 100644
+index 6075c26..22ce95a 100644
 --- a/src/components/sidebarLeft/index.ts
 +++ b/src/components/sidebarLeft/index.ts
-@@ -58,6 +58,8 @@ import openClientPip, {closeClientPip, isClientPipOpen} from '@components/client
+@@ -49,7 +49,12 @@ import {DIALOG_LIST_ELEMENT_TAG} from '@components/dialogElement';
+ import apiManagerProxy from '@lib/apiManagerProxy';
+ import {FOLDER_ID_ARCHIVE, TEST_NO_STORIES} from '@appManagers/constants';
+ import mediaSizes from '@helpers/mediaSizes';
+-import updateColumnWidths, {setOpenTabsLeftSidebar} from '@helpers/updateColumnWidths';
++import updateColumnWidths, {
++  DEFAULT_COLUMN_WIDTH,
++  isUserCollapsedLeft,
++  setOpenTabsLeftSidebar,
++  setUserPreferredLeft
++} from '@helpers/updateColumnWidths';
+ import installColumnResize from '@helpers/installColumnResize';
+ import {fastRaf} from '@helpers/schedulers';
+ import {getInstallPrompt} from '@helpers/dom/installPrompt';
+@@ -58,6 +63,8 @@ import openClientPip, {closeClientPip, isClientPipOpen} from '@components/client
  import liteMode, {AnimationLevel} from '@helpers/liteMode';
  import {AppPowerSavingTab} from '@components/solidJsTabs/tabs';
  import {AppMyStoriesTab} from '@components/solidJsTabs/tabs';
@@ -468,7 +568,28 @@ index 6075c26..45715fb 100644
  import {AppPasscodeLockTab} from '@components/solidJsTabs/tabs';
  import Icon from '@components/icon';
  import AppSelectPeers from '@components/appSelectPeers';
-@@ -758,6 +760,15 @@ export class AppSidebarLeft extends SidebarSlider {
+@@ -230,6 +237,7 @@ export class AppSidebarLeft extends SidebarSlider {
+ 
+     this.newBtnMenu = this.createNewChatsMenuButton();
+     sidebarHeader.nextElementSibling.append(this.newBtnMenu);
++    sidebarHeader.nextElementSibling.append(this.createCollapseButton());
+ 
+     this.updateBtn = document.createElement('div');
+     this.updateBtn.className = 'btn-circle rp btn-corner z-depth-1 btn-update is-hidden';
+@@ -508,10 +516,8 @@ export class AppSidebarLeft extends SidebarSlider {
+   }
+ 
+   public isCollapsed() {
+-    // In the floating range the bar is always rendered expanded — the
+-    // is-collapsed class is preserved as the remembered preference for
+-    // wider viewports, but every consumer should see "not collapsed".
+-    if(mediaSizes.isLessThanFloatingLeftSidebar) return false;
++    // The handheld renders the bar expanded whatever the class says
++    if(mediaSizes.isMobile) return false;
+     return this.sidebarEl.classList.contains('is-collapsed');
+   }
+ 
+@@ -758,6 +764,15 @@ export class AppSidebarLeft extends SidebarSlider {
        },
        separator: true
      }, btnArchive, {
@@ -484,7 +605,37 @@ index 6075c26..45715fb 100644
        iconElement: newspaperMenuIcon(),
        text: 'News',
        onClick: () => {
-@@ -1901,7 +1912,7 @@ export class AppSidebarLeft extends SidebarSlider {
+@@ -1163,6 +1178,29 @@ export class AppSidebarLeft extends SidebarSlider {
+     return btnMenu;
+   }
+ 
++  private createCollapseButton() {
++    // the chat header's arrow does this while a chat is open
++    const button = ButtonIcon('rightpanel sidebar-collapse-button hide', {ariaLabel: 'Vault.ExpandChatList'});
++    attachClickEvent(button, () => this.toggleCollapsed());
++
++    const [isCollapsed] = useIsSidebarCollapsed();
++    const update = () => button.classList.toggle('hide', !isCollapsed() || !!appImManager.chat?.peerId);
++    createRoot(() => createEffect(update));
++    // the chat manager is not built yet when the sidebar is
++    queueMicrotask(() => appImManager.addEventListener('peer_changed', update));
++
++    return button;
++  }
++
++  public toggleCollapsed() {
++    const collapsed = !isUserCollapsedLeft();
++    setUserPreferredLeft(collapsed ? 0 : DEFAULT_COLUMN_WIDTH);
++    useIsSidebarCollapsed()[1](collapsed);
++    this.onCollapsedChange();
++    rootScope.dispatchEvent('resizing_left_sidebar');
++    appImManager.adjustChatPatternBackground();
++  }
++
+   private createNewChatsSubmenu() {
+     return ButtonMenu({
+       buttons: this.createNewChatsMenuOptions(true, true)
+@@ -1901,7 +1939,7 @@ export class AppSidebarLeft extends SidebarSlider {
      const checkChannelsVisiblity = async() => {
        const managers = bindManagersToSession(this.managers);
        if(!this.searchSuper) return;
@@ -596,15 +747,79 @@ index 4002724..c1ee84d 100644
    readonly VITE_BUILD: string;
    readonly VITE_MTPROTO_WORKER: string;
    readonly VITE_MTPROTO_SW: string;
+diff --git a/src/helpers/mediaSizes.ts b/src/helpers/mediaSizes.ts
+index faa1fc7..3055cac 100644
+--- a/src/helpers/mediaSizes.ts
++++ b/src/helpers/mediaSizes.ts
+@@ -150,7 +150,8 @@ class MediaSizes extends EventListenerBase<{
+     this.activeScreen = activeScreen;
+     this.isMobile = isMobile;
+     this.isLessThanFloatingLeftSidebar = isLessThanFloatingLeftSidebar;
+-    this.isFloatingLeftSidebar = activeScreen === ScreenSize.medium && isLessThanFloatingLeftSidebar;
++    // the chat list stands beside the chat at every width above the handheld one, never a drawer
++    this.isFloatingLeftSidebar = false;
+     this.active = isMobile ? this.sizes.handhelds : this.sizes.desktop;
+ 
+     setStore({
+diff --git a/src/helpers/updateColumnWidths.ts b/src/helpers/updateColumnWidths.ts
+index ef71766..bd6174b 100644
+--- a/src/helpers/updateColumnWidths.ts
++++ b/src/helpers/updateColumnWidths.ts
+@@ -106,12 +106,12 @@ export function setFoldersSidebarShown(value: boolean): void {
+ function computeVisualLeftWidth(): number {
+   const vw = getAppWindow().innerWidth;
+   const isMobile = mediaSizes.isMobile;
+-  const isFloatingLeft = mediaSizes.isLessThanFloatingLeftSidebar && !isMobile;
+   const defaultColumnWidth = Math.min(vw, DEFAULT_COLUMN_WIDTH);
+ 
+   if(isMobile) return vw;
+-  if(isFloatingLeft) return defaultColumnWidth;
+   if(userPreferredLeftCollapsed && !openTabsLeftSidebar) return SIDEBAR_COLLAPSED_WIDTH;
++  // between the handheld and wide widths the list and the settings share one width: there is no room to resize them
++  if(mediaSizes.isLessThanFloatingLeftSidebar) return defaultColumnWidth;
+   return userPreferredLeftWidth ?? defaultColumnWidth;
+ }
+ 
+@@ -119,12 +119,11 @@ function computeVisualLeftWidth(): number {
+ function computeLayoutLeftWidth(): number {
+   const vw = getAppWindow().innerWidth;
+   const isMobile = mediaSizes.isMobile;
+-  const isFloatingLeft = mediaSizes.isLessThanFloatingLeftSidebar && !isMobile;
+   const defaultColumnWidth = Math.min(vw, DEFAULT_COLUMN_WIDTH);
+ 
+   if(isMobile) return vw;
+-  if(isFloatingLeft) return defaultColumnWidth;
+   if(userPreferredLeftCollapsed) return SIDEBAR_COLLAPSED_WIDTH;
++  if(mediaSizes.isLessThanFloatingLeftSidebar) return defaultColumnWidth;
+   return userPreferredLeftWidth ?? defaultColumnWidth;
+ }
+ 
+@@ -174,11 +173,9 @@ export default function updateColumnWidths(): void {
+   // collapsing the messages column to 0 / a tiny centered strip.
+   const floats = isMobile || availableWidth < rightColumnFits;
+   const middleWidth = isMobile ? vw : availableWidth - PAGE_CHATS_PADDING * 2;
+-  // Capped by the space free beside the left column when it is docked (>925px): the chat is centred in that gap (see
+-  // #column-center translateX in _chat.scss), so subtract the left column, the folders panel and 3 paddings. Where the
+-  // left column floats (601-925) or on mobile it overlays the chat, which keeps full width.
+-  const isFloatingLeft = mediaSizes.isLessThanFloatingLeftSidebar && !isMobile;
+-  const chatAvailableWidth = (isMobile || isFloatingLeft) ?
++  // Capped by the space free beside the left column: the chat is centred in that gap (see #column-center translateX in
++  // _chat.scss), so subtract the left column, the folders panel and 3 paddings. On mobile it overlays the chat.
++  const chatAvailableWidth = isMobile ?
+     middleWidth :
+     availableWidth - foldersOffset - layoutLeftWidth - PAGE_CHATS_PADDING * 3;
+   const chatWidth = isMobile ? vw : Math.min(chatAvailableWidth, CHAT_WIDTH_MAX);
 diff --git a/src/lang.ts b/src/lang.ts
-index 7c2d06a..305cbeb 100644
+index 7c2d06a..05568ab 100644
 --- a/src/lang.ts
 +++ b/src/lang.ts
-@@ -6084,6 +6084,59 @@ const lang = {
+@@ -6084,6 +6084,61 @@ const lang = {
    'Text.Context.Copy.Email': 'Copy Email',
  
    'PasscodeLock.Title': 'Passcode',
 +  'Vault.MutualContact': 'Mutual contact',
++  'Vault.ExpandChatList': 'Expand chat list',
++  'Vault.ToggleChatList': 'Collapse or expand chat list',
 +  'Vault.Title': 'Hidden Chats',
 +  'Vault.Title.SearchKeywords': 'vault, hidden, private, secret, pin, lock, hide chats',
 +  'Vault.Enable': 'Enable Vault',
@@ -1541,6 +1756,191 @@ index 6890977..6d99b24 100644
  .verified-icon,
  .premium-icon,
  .emoji-status {
+diff --git a/src/scss/partials/_chat.scss b/src/scss/partials/_chat.scss
+index 3f16141..a7c7248 100644
+--- a/src/scss/partials/_chat.scss
++++ b/src/scss/partials/_chat.scss
+@@ -560,12 +560,12 @@
+ 	// #column-center spans the whole middle area and is inset by --page-chats-padding on its right, so the centring shift
+ 	// adds one more to sit the chat symmetrically between the left bar and the viewport edge (JS clamps --chat-width to the
+ 	// same space). --folders-sidebar-offset is folded into the left side.
+-	@include respond-to(no-floating-left-sidebar) {
++	@include respond-to(not-handhelds) {
+ 		transform: translateX(calc(#{$column-center-docked-shift} * var(--reflect)));
+ 		transition: transform var(--transition-standard-out);
+ 	}
+ 
+-	@include respond-to(no-floating-left-sidebar) {
++	@include respond-to(not-handhelds) {
+ 		body.is-right-column-shown:not(.right-column-floats) & {
+ 			transform: translateX(calc((var(--folders-sidebar-offset) + var(--left-column-width) - var(--right-column-width)) / 2 * var(--reflect)));
+ 			transition: transform var(--transition-standard-in);
+@@ -578,7 +578,7 @@
+ 		transition: none !important;
+ 	}
+ 
+-	@include respond-to(no-floating-left-sidebar) {
++	@include respond-to(not-handhelds) {
+ 		@include animation-level-below(2) {
+ 			transition: none !important;
+ 		}
+@@ -595,18 +595,6 @@
+ 			opacity: 0;
+ 		}
+ 	}
+-
+-	@include respond-to(floating-left-sidebar) {
+-		body.is-left-column-shown & {
+-			transform: translate3d(calc(#{$column-center-floating-shift} * var(--reflect)), 0, 0);
+-
+-			.sidebar-close-button {
+-        &:before {
+-          transform: rotate(180deg);
+-        }
+-			}
+-		}
+-	}
+ }
+ 
+ .chats-container {
+@@ -1294,7 +1282,7 @@ $bubbles-keyboard-fade: string.unquote("(var(--bubbles-scrollable-fade-bottom) -
+ 	transition: transform var(--transition-standard-out);
+ 
+   #column-center & {
+-    @include respond-to(no-floating-left-sidebar) {
++    @include respond-to(not-handhelds) {
+       inset-inline: calc((var(--folders-sidebar-offset) + var(--left-column-width) - var(--page-chats-padding)) / 2);
+ 
+       body.is-right-column-shown:not(.right-column-floats) & {
+diff --git a/src/scss/partials/_chatTopbar.scss b/src/scss/partials/_chatTopbar.scss
+index 767c9bc..d35921a 100644
+--- a/src/scss/partials/_chatTopbar.scss
++++ b/src/scss/partials/_chatTopbar.scss
+@@ -76,21 +76,6 @@ body.is-pinned-audio-shown, body.is-calling.forwards {
+ 		}
+ 	}
+ 
+-	@include respond-to(no-floating-left-sidebar) {
+-		.chat:first-child &:not(.show-back-button) {
+-      --topbar-close-active-size: 0px;
+-      --topbar-avatar-close-gap: 0px;
+-
+-			.sidebar-close-button {
+-				display: none;
+-			}
+-
+-			.chat-info {
+-				padding-inline-start: 0;
+-			}
+-		}
+-	}
+-
+   &.has-avatar {
+     --topbar-close-active-size: 2.5rem;
+     --topbar-avatar-active-size: 2.625rem;
+diff --git a/src/scss/partials/_leftSidebar.scss b/src/scss/partials/_leftSidebar.scss
+index 60b88d9..505daee 100644
+--- a/src/scss/partials/_leftSidebar.scss
++++ b/src/scss/partials/_leftSidebar.scss
+@@ -271,16 +271,6 @@
+     top: 0;
+     bottom: 0;
+     inset-inline-start: 0;
+-    transform: translate3d(calc(#{$column-center-floating-shift} * -1 * var(--reflect)), 0, 0);
+-    transition: transform var(--layer-transition);
+-
+-    @include animation-level-below(2) {
+-      transition: none;
+-    }
+-
+-    body.is-left-column-shown & {
+-      transform: translateZ(0);
+-    }
+   }
+ 
+   @include respond-to(until-floating-left-sidebar) {
+@@ -541,7 +531,7 @@
+ 
+   // a `:has()` down a chain of children: `html:has(#column-left…)` searched the whole document on every restyle, and it is
+   // on every node inserted anywhere, ~0.6 ms each, 28 ms a chat opened
+-  @include respond-to(no-floating-left-sidebar) {
++  @include respond-to(not-handhelds) {
+     body:has(> #page-chats > #main-columns > #column-left.is-collapsed.has-open-tabs) &:not(.force-hide) {
+       opacity: 1;
+       pointer-events: initial;
+@@ -1463,3 +1453,31 @@
+ #chats-archived-container {
+   background-color: var(--surface-color);
+ }
++
++// shown only on a rail with no chat open, where the compose button it would share the corner with is hidden
++.sidebar-collapse-button {
++  position: absolute;
++  bottom: 1.25rem;
++  inset-inline-start: calc((var(--sidebar-collapsed-width) - 2.5rem) / 2);
++  z-index: 3;
++  background-color: var(--surface-color);
++  box-shadow: var(--section-box-shadow-big);
++
++  #column-left.has-open-tabs & {
++    display: none;
++  }
++
++  @include respond-to(handhelds) {
++    display: none;
++  }
++}
++
++// the font has the panel on the right alone, and the list stands on the inline start
++.sidebar-collapse-button > .tgico,
++.sidebar-close-button.is-list-toggle > .tgico {
++  scale: -1 1;
++
++  html[dir="rtl"] & {
++    scale: 1;
++  }
++}
+diff --git a/src/scss/variables.scss b/src/scss/variables.scss
+index 6d6b84e..c10cb58 100644
+--- a/src/scss/variables.scss
++++ b/src/scss/variables.scss
+@@ -10,10 +10,8 @@ $large-screen: 1680px;
+ 
+ // the floating↔docked boundary, also medium↔large (ScreenSize)
+ $floating-left-sidebar: 925px;
+-// The centre column extends under the chat list. When docked, centre it in the remaining space; when floating,
+-// shift it past the list and the gap.
++// The centre column extends under the chat list: centre it in the remaining space.
+ $column-center-docked-shift: calc((var(--folders-sidebar-offset) + var(--left-column-width) + var(--page-chats-padding)) / 2);
+-$column-center-floating-shift: calc(var(--left-column-visual-width) + var(--page-chats-padding));
+ // Keep in sync with DEFAULT_COLUMN_WIDTH in helpers/updateColumnWidths.ts.
+ $default-column-width: 360px;
+ $max-sidebar-width: 480px;
+diff --git a/src/stores/folderTags.ts b/src/stores/folderTags.ts
+index 7c6ab6e..56a13d5 100644
+--- a/src/stores/folderTags.ts
++++ b/src/stores/folderTags.ts
+@@ -9,7 +9,6 @@ import {DialogColors} from '@appManagers/utils/peers/dialogColors';
+ import {appState} from '@stores/appState';
+ import usePremium from '@stores/premium';
+ import {useIsSidebarCollapsed} from '@stores/foldersSidebar';
+-import {useMediaSizes} from '@helpers/mediaSizes';
+ 
+ export const FOLDER_TAG_COLORS_COUNT = DialogColors.length;
+ 
+@@ -38,11 +37,10 @@ export function getDialogFolderTags(
+ const store = createRoot(() => {
+   const premium = usePremium();
+   const [isSidebarCollapsed] = useIsSidebarCollapsed();
+-  const mediaSizes = useMediaSizes();
+   const [forumOpen, setForumOpen] = createSignal(false);
+ 
+   const chatListNarrow = createMemo(() => {
+-    return forumOpen() || (isSidebarCollapsed() && !mediaSizes.isLessThanFloatingLeftSidebar);
++    return forumOpen() || isSidebarCollapsed();
+   });
+ 
+   const shown = createMemo(() => !!appState.filtersTagsEnabled && premium());
 diff --git a/src/stores/folders.ts b/src/stores/folders.ts
 index d0bd502..8165c32 100644
 --- a/src/stores/folders.ts
