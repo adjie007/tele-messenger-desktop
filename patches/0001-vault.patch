@@ -935,7 +935,7 @@ index 7a54f12..6fcb667 100644
      excludePeerIds,
      tagColorSection,
 diff --git a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
-index 6ba9559..5872bff 100644
+index 6ba9559..4edfea3 100644
 --- a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
 +++ b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
 @@ -237,6 +237,10 @@ const PrivacyAndSecurity: Component = () => {
@@ -949,6 +949,62 @@ index 6ba9559..5872bff 100644
                <Row clickable={() => {
                  if(twoFactorFrozen()) return;
                  setTwoFactorFrozen(true);
+@@ -260,25 +264,27 @@ const PrivacyAndSecurity: Component = () => {
+                   <Row.Subtitle>{emailSubtitle()}</Row.Subtitle>
+                 </Row>
+               </Show>
+-              <Row
+-                classList={{hide: passkeysHidden()}}
+-                clickable={() => {
+-                  if(passkeysFrozen()) return;
+-                  if(passkeys.length) {
+-                    openPasskeysTab();
+-                    return;
+-                  }
+-
+-                  showPasskeyPopup((passkey) => {
+-                    setPasskeys([passkey]);
+-                    openPasskeysTab();
+-                  });
+-                }}
+-              >
+-                <Row.Icon icon="faceid_filled" />
+-                <Row.Title>{i18n('Privacy.Passkeys')}</Row.Title>
+-                <Row.Subtitle>{passkeysSubtitle()}</Row.Subtitle>
+-              </Row>
++              <Show when={IS_WEB_AUTHN_SUPPORTED}>
++                <Row
++                  classList={{hide: passkeysHidden()}}
++                  clickable={() => {
++                    if(passkeysFrozen()) return;
++                    if(passkeys.length) {
++                      openPasskeysTab();
++                      return;
++                    }
++
++                    showPasskeyPopup((passkey) => {
++                      setPasskeys([passkey]);
++                      openPasskeysTab();
++                    });
++                  }}
++                >
++                  <Row.Icon icon="faceid_filled" />
++                  <Row.Title>{i18n('Privacy.Passkeys')}</Row.Title>
++                  <Row.Subtitle>{passkeysSubtitle()}</Row.Subtitle>
++                </Row>
++              </Show>
+             </>
+           ),
+           middleware: tab.middlewareHelper.get()
+@@ -332,7 +338,7 @@ const PrivacyAndSecurity: Component = () => {
+         });
+ 
+         promises.push(updateActiveWebsites(p.webAuthorizations));
+-        updatePasskeys();
++        if(IS_WEB_AUTHN_SUPPORTED) updatePasskeys();
+ 
+ 
+         function updateAutoDeleteRow() {
 diff --git a/src/components/sidebarLeft/tabs/settings.tsx b/src/components/sidebarLeft/tabs/settings.tsx
 index 321e317..b36da72 100644
 --- a/src/components/sidebarLeft/tabs/settings.tsx
@@ -1026,6 +1082,18 @@ index 4002724..c1ee84d 100644
    readonly VITE_BUILD: string;
    readonly VITE_MTPROTO_WORKER: string;
    readonly VITE_MTPROTO_SW: string;
+diff --git a/src/environment/webAuthn.ts b/src/environment/webAuthn.ts
+index 821fd45..8f28f44 100644
+--- a/src/environment/webAuthn.ts
++++ b/src/environment/webAuthn.ts
+@@ -1,5 +1,4 @@
+-const IS_WEB_AUTHN_SUPPORTED = navigator.credentials &&
+-  typeof(PublicKeyCredential) !== 'undefined' &&
+-  'parseCreationOptionsFromJSON' in PublicKeyCredential;
++// Telegram's server takes only passkeys made for telegram.org, which an unofficial app cannot make or use: https://core.telegram.org/api/passkeys
++const IS_WEB_AUTHN_SUPPORTED: boolean = false;
+ 
+ export default IS_WEB_AUTHN_SUPPORTED;
 diff --git a/src/helpers/mediaSizes.ts b/src/helpers/mediaSizes.ts
 index faa1fc7..3055cac 100644
 --- a/src/helpers/mediaSizes.ts
@@ -1794,6 +1862,45 @@ index d82fa1c..919a20c 100644
    },
    sound?: string,
    random_id: number,
+diff --git a/src/lib/settingsSearch/openers.ts b/src/lib/settingsSearch/openers.ts
+index f751eb1..e57ee96 100644
+--- a/src/lib/settingsSearch/openers.ts
++++ b/src/lib/settingsSearch/openers.ts
+@@ -47,6 +47,10 @@ export const WALLET_ENTRIES = new Set([
+   'AppSettingsTab:WalletAttachMoney'
+ ]);
+ 
++export const PASSKEY_ENTRIES = new Set([
++  'AppPrivacyAndSecurityTab:Privacy.Passkeys'
++]);
++
+ type SectionCondition = {predicate: () => boolean, onChange?: (listener: () => void) => () => void};
+ // Use the predicate from the row that opens each tab so search never offers a hidden settings section.
+ const CONDITIONAL_SECTIONS: {[sectionId: string]: () => Promise<SectionCondition>} = {
+diff --git a/src/lib/settingsSearch/registry.ts b/src/lib/settingsSearch/registry.ts
+index 1c4ac8b..619a89e 100644
+--- a/src/lib/settingsSearch/registry.ts
++++ b/src/lib/settingsSearch/registry.ts
+@@ -1,7 +1,8 @@
+ import {createRoot, createSignal} from 'solid-js';
+ import generated from './generated';
+-import {A11Y_ONLY_ENTRIES, NON_NAVIGABLE_SECTIONS, WALLET_ENTRIES} from './openers';
++import {A11Y_ONLY_ENTRIES, NON_NAVIGABLE_SECTIONS, PASSKEY_ENTRIES, WALLET_ENTRIES} from './openers';
+ import Modes from '@config/modes';
++import IS_WEB_AUTHN_SUPPORTED from '@environment/webAuthn';
+ import {isWalletReleased} from '@lib/wallet/release';
+ import type {
+   GeneratedSettingsEntry,
+@@ -39,7 +40,8 @@ const load = (data: GeneratedSettingsSearchData) => {
+   );
+   entries = data.entries.filter((entry) => sections.has(entry.sectionId) &&
+     (Modes.a11y || !A11Y_ONLY_ENTRIES.has(entry.id)) &&
+-    (isWalletReleased() || !WALLET_ENTRIES.has(entry.id)));
++    (isWalletReleased() || !WALLET_ENTRIES.has(entry.id)) &&
++    (IS_WEB_AUTHN_SUPPORTED || !PASSKEY_ENTRIES.has(entry.id)));
+   links = data.links.filter((link) => sections.has(link.sectionId));
+ };
+ 
 diff --git a/src/lib/storages/dialogs.ts b/src/lib/storages/dialogs.ts
 index c3d98a2..32944e4 100644
 --- a/src/lib/storages/dialogs.ts
