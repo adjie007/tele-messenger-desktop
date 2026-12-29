@@ -50,6 +50,9 @@ write(out('desktop', '128x128.png'), await icon(128));
 write(out('desktop', '128x128@2x.png'), await icon(256));
 write(out('desktop', 'tray.png'), await icon(32));
 write(out('desktop', 'notification.png'), await icon(96));
+// the tray icon while chats wait to be read
+const dot = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="23" cy="9" r="8" fill="#E53935" stroke="#FFFFFF" stroke-width="2"/></svg>');
+write(out('desktop', 'tray-unread.png'), await sharp(await icon(32)).composite([{input: dot}]).png().toBuffer());
 write(out('desktop', 'tray-mono-light.png'), await render(mono('#FFFFFF'), 32));
 write(out('desktop', 'tray-mono-dark.png'), await render(mono('#000000'), 32));
 
@@ -163,7 +166,7 @@ write(out('web', 'safari-pinned-tab.svg'), Buffer.from(MONO));
 
 // ---------- refresh src-tauri/icons ----------
 mkdir(tauriIcons);
-for(const f of ['icon.ico', 'icon.png', '32x32.png', '128x128.png', '128x128@2x.png', 'tray.png', 'notification.png']) {
+for(const f of ['icon.ico', 'icon.png', '32x32.png', '128x128.png', '128x128@2x.png', 'tray.png', 'tray-unread.png', 'notification.png']) {
   fs.copyFileSync(out('desktop', f), path.join(tauriIcons, f));
 }
 

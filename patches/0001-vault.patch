@@ -2112,7 +2112,7 @@ index 725b927..17958e4 100644
  
      if(!hideContent) {
 diff --git a/src/pages/bootstrapIm.ts b/src/pages/bootstrapIm.ts
-index 6a1467e..ff3b741 100644
+index 6a1467e..faed41a 100644
 --- a/src/pages/bootstrapIm.ts
 +++ b/src/pages/bootstrapIm.ts
 @@ -3,6 +3,10 @@ import loadFonts from '@helpers/dom/loadFonts';
@@ -2136,12 +2136,16 @@ index 6a1467e..ff3b741 100644
    appDialogsManager.start();
    // start() toggles body.is-left-column-shown synchronously
    // (appImManager.selectTab(CHATLIST)). The .main-column transform/opacity
-@@ -47,6 +54,10 @@ export async function bootstrapIm(disposeAuthFlow?: (delay: number) => void): Pr
+@@ -47,6 +54,14 @@ export async function bootstrapIm(disposeAuthFlow?: (delay: number) => void): Pr
    await doubleRaf();
    document.body.classList.remove('has-auth-pages');
  
 +  void import('@lib/vault/updaterApp')
 +    .then(({scheduleAutoUpdateCheck}) => scheduleAutoUpdateCheck())
++    .catch(() => {});
++
++  void import('@lib/vault/unreadBadgeApp')
++    .then(({startUnreadBadge}) => startUnreadBadge())
 +    .catch(() => {});
 +
    // Keep the auth screens mounted while the chats fade in over them.

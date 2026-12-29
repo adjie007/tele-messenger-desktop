@@ -1,3 +1,4 @@
+mod badge;
 mod capture;
 mod export;
 mod hello;
@@ -65,7 +66,7 @@ pub(crate) fn show_main_window(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![vault::vault_wrap_key, vault::vault_unwrap_key, capture::set_capture_protection, hello::hello_available, hello::hello_verify, export::chat_export_begin, export::chat_export_write, export::chat_export_finish, export::chat_export_abort, update::update_check, update::update_install, notifications::tele_notify_show])
+        .invoke_handler(tauri::generate_handler![vault::vault_wrap_key, vault::vault_unwrap_key, capture::set_capture_protection, hello::hello_available, hello::hello_verify, export::chat_export_begin, export::chat_export_write, export::chat_export_finish, export::chat_export_abort, update::update_check, update::update_install, notifications::tele_notify_show, badge::set_unread_badge])
         .manage(export::ExportState::default())
         .manage(update::PendingUpdate::default())
         // Must be the first plugin: a second launch focuses the existing window.
