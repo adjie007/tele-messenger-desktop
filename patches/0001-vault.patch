@@ -694,6 +694,20 @@ index cfec699..2b65aef 100644
            this.options.withPremiumIcon ?
              generateTitleIcons({peerId, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}, noVerifiedIcon: true, noFakeIcon: true}) :
              undefined,
+diff --git a/src/components/popups/peer.tsx b/src/components/popups/peer.tsx
+index bc00813..e8d8369 100644
+--- a/src/components/popups/peer.tsx
++++ b/src/components/popups/peer.tsx
+@@ -231,7 +231,8 @@ function PeerAvatar(props: {options: PopupPeerOptions}) {
+ 
+ function title(options: PopupPeerOptions): JSX.Element {
+   if(options.titleLangKey || !options.title) {
+-    return i18n(options.titleLangKey || 'AppName', options.titleLangArgs);
++    // not 'AppName': that string names the official app
++    return i18n(options.titleLangKey || 'Vault.Notification.Title', options.titleLangArgs);
+   }
+ 
+   if(options.title instanceof HTMLElement || options.title instanceof DocumentFragment) {
 diff --git a/src/components/sidebarLeft/contactsList.tsx b/src/components/sidebarLeft/contactsList.tsx
 index d45d5a3..fe493ca 100644
 --- a/src/components/sidebarLeft/contactsList.tsx
@@ -1953,6 +1967,47 @@ index cdfc031..ee64be3 100644
      await apiManagerProxy.invoke('saveEncryptionKey', exportedKey);
      // Make sure we resolve the DeferredIsUsingPasscode as there is no storage available in SW to get the value
      await apiManagerProxy.tellServiceWorker('toggleUsingPasscode', {type: 'full', isUsingPasscode: true, encryptionKey});
+diff --git a/src/lib/serviceWorker/push.ts b/src/lib/serviceWorker/push.ts
+index 7e48e31..ef0e7ce 100644
+--- a/src/lib/serviceWorker/push.ts
++++ b/src/lib/serviceWorker/push.ts
+@@ -23,6 +23,9 @@ import {getWindowClients} from '@helpers/context';
+ import getLoginCodeEntity from '@appManagers/utils/messages/getLoginCodeEntity';
+ import encodeSpoiler from '@lib/richTextProcessor/encodeSpoiler';
+ 
++// the fallback title of a notification, which must not read as the official app's
++const APP_NAME = 'Tele Messenger';
++
+ const ctx = self as any as ServiceWorkerGlobalScope;
+ const defaultBaseUrl = new URL('./', location.href).href;
+ let localNotificationsAvailable = true;
+@@ -209,7 +212,7 @@ async function handlePushNotificationObject(obj: PushNotificationObject) {
+     }
+ 
+     const tag = 'fix';
+-    const notificationPromise = ctx.registration.showNotification('Telegram Web', {
++    const notificationPromise = ctx.registration.showNotification(APP_NAME, {
+       body: _lang?.push_message_error,
+       icon: NOTIFICATION_ICON_PATH,
+       tag,
+@@ -461,7 +464,7 @@ function fireNotification(
+ ) {
+   obj = fillPushObject(obj);
+   const peerId = obj.custom.peerId || '';
+-  let title = obj.title || 'Telegram';
++  let title = obj.title || APP_NAME;
+   let body = obj.description || '';
+   let tag = 'peer' + peerId;
+ 
+@@ -479,7 +482,7 @@ function fireNotification(
+   }
+ 
+   if(settings?.nopreview || !obj.loc_key) {
+-    title = 'Telegram';
++    title = APP_NAME;
+     body = lang.push_message_nopreview || '';
+     tag = 'unknown_peer';
+   }
 diff --git a/src/lib/settingsSearch/openers.ts b/src/lib/settingsSearch/openers.ts
 index 233dcf1..a28024d 100644
 --- a/src/lib/settingsSearch/openers.ts
