@@ -5,7 +5,7 @@ import PasscodeLockScreenController from '@components/passcodeLock/passcodeLockS
 import {hiddenChats} from './hiddenChatsApp';
 
 type TauriWindow = {__TAURI_INTERNALS__?: {invoke: (cmd: string, args?: unknown) => Promise<unknown>}};
-type NotificationCustom = {peerId?: string, msg_id?: string, story_id?: string, threadId?: string};
+type NotificationCustom = {peerId?: string, msg_id?: string, story_id?: string, topic_id?: string | number};
 type NotificationData = {accountNumber?: number, custom?: NotificationCustom};
 type Pending = {
   onclick?: (() => void) | null,
@@ -99,7 +99,7 @@ class TeleNotification {
 
     try {
       const managers = createProxiedManagersForAccount(accountNumber);
-      const threadId = custom?.threadId ? Number(custom.threadId) : undefined;
+      const threadId = custom?.topic_id ? Number(custom.topic_id) : undefined;
       await managers.appMessagesManager!.sendText({
         peerId,
         text,

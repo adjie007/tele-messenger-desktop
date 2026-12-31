@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 const toasts: string[] = [];
 const popup = vi.hoisted(() => ({answer: () => Promise.resolve()}));
 vi.mock('@components/toast', () => ({toastNew: (o: {langPackKey: string}) => toasts.push(o.langPackKey)}));

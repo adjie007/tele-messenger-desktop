@@ -1,8 +1,8 @@
 diff --git a/index.html b/index.html
-index 5203497..212851f 100644
+index 96187d7..6efdb89 100644
 --- a/index.html
 +++ b/index.html
-@@ -239,7 +239,7 @@
+@@ -251,7 +251,7 @@
            <path d="M0.5 0C0.776148 0 1 0.223852 1 0.5 1 0.776148 0.776148 1 0.5 1 0.419148 1 0.342778 0.980778 0.275185 0.946704 0.407333 0.84263 0.492185 0.681222 0.492185 0.5 0.492185 0.318741 0.407333 0.157333 0.275185 0.053259 0.342778 0.019185 0.419148 0 0.5 0Z" />
          </clipPath>
          <path id="message-tail" d="M1.00002881,1.03679295e-14 L7,0 L7,17 C6.8069969,14.1607017 6.12380234,11.2332513 4.95041634,8.21764872 C4.04604748,5.89342034 2.50413132,3.73337411 0.324667862,1.73751004 L0.324652538,1.73752677 C-0.0826597201,1.36452676 -0.110475289,0.731958677 0.262524727,0.324646419 C0.451952959,0.117792698 0.719544377,1.0985861e-14 1.00002881,1.04360964e-14 Z" />
@@ -12,34 +12,34 @@ index 5203497..212851f 100644
          <path id="check" fill="none" d="M 4.7071 12.2929 l 5 5 c 0.3905 0.3905 1.0237 0.3905 1.4142 0 l 11 -11" />
          <path id="checkbox-cross" d="M 4 4 L 20 20 M 20 4 L 4 20" fill="none" stroke-linecap="round"/>
 diff --git a/scripts/import-graph.budget.json b/scripts/import-graph.budget.json
-index e112dd8..030a6e7 100644
+index b65285e..030a6e7 100644
 --- a/scripts/import-graph.budget.json
 +++ b/scripts/import-graph.budget.json
 @@ -1,7 +1,7 @@
  {
    "largestCycle": 27,
    "largestStaticCycle": 19,
--  "reloadPage": 445,
+-  "reloadPage": 100,
 -  "dirtyPage": 0,
 +  "reloadPage": 460,
 +  "dirtyPage": 136,
    "hotInWorkers": 0
  }
 diff --git a/src/components/appSearchSuper.ts b/src/components/appSearchSuper.ts
-index ba9abf8..970a200 100644
+index b3de9bf..d47301b 100644
 --- a/src/components/appSearchSuper.ts
 +++ b/src/components/appSearchSuper.ts
-@@ -2771,7 +2771,7 @@ export default class AppSearchSuper {
+@@ -2883,7 +2883,7 @@ export default class AppSearchSuper {
        return;
      }
  
 -    const dialogs = await managers.dialogsStorage.getCachedDialogs();
 +    const dialogs = await managers.dialogsStorage.getVisibleCachedDialogs();
-     const channelDialogsWithUndefined = await Promise.all(dialogs.map(async(dialog) => await managers.appPeersManager.isBroadcast(dialog.peerId) ? dialog : undefined));
-     const channelDialogs = channelDialogsWithUndefined.filter(Boolean);
- 
+     const channelPeerIdsWithUndefined = await Promise.all(
+       dialogs.map(async(dialog) => dialog.peerId !== undefined && await managers.appPeersManager.isBroadcast(dialog.peerId) ? dialog.peerId : undefined)
+     );
 diff --git a/src/components/archiveDialog.tsx b/src/components/archiveDialog.tsx
-index 6d421a7..888b98a 100644
+index 3e78588..7a5777e 100644
 --- a/src/components/archiveDialog.tsx
 +++ b/src/components/archiveDialog.tsx
 @@ -10,6 +10,7 @@ import {FOLDER_ID_ARCHIVE} from '@lib/appManagers/constants';
@@ -58,8 +58,8 @@ index 6d421a7..888b98a 100644
 +    if(!isArchivedDialog(dialog) || hiddenChats.has(dialog.peerId)) return false;
  
      const last = lastItem(sortedDialogs());
-     const isEmptyList = !last;
-@@ -283,6 +284,15 @@ function useDialogEvents({sortedDialogs, setDialogs, isEnd}: UseDialogEventsArgs
+     if(!last) return true;
+@@ -284,6 +285,15 @@ function useDialogEvents({sortedDialogs, setDialogs, isEnd}: UseDialogEventsArgs
      }
    });
  
@@ -76,7 +76,7 @@ index 6d421a7..888b98a 100644
      listenerSetter.removeAll();
    });
 diff --git a/src/components/autonomousDialogList/dialogs.ts b/src/components/autonomousDialogList/dialogs.ts
-index 9ca7218..0de2efc 100644
+index e56fe5a..aee7697 100644
 --- a/src/components/autonomousDialogList/dialogs.ts
 +++ b/src/components/autonomousDialogList/dialogs.ts
 @@ -37,6 +37,7 @@ import {usePeers} from '@stores/peers';
@@ -87,8 +87,8 @@ index 9ca7218..0de2efc 100644
  
  const [unreadOnly] = useChatListUnreadOnly();
  
-@@ -287,6 +288,20 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
-       this.appDialogsManager.processContact(dialog.peerId);
+@@ -290,6 +291,20 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
+       this.appDialogsManager.processContact(peerId);
      });
  
 +    this.listenerSetter.add(hiddenChats)('change', ({added, removed}) => {
@@ -108,7 +108,7 @@ index 9ca7218..0de2efc 100644
      this.listenerSetter.add(rootScope)('dialog_unread', ({dialog}) => {
        if(!this.isActive || !isDialog(dialog)) {
          return;
-@@ -347,7 +362,7 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
+@@ -350,7 +365,7 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
          await this.scheduleCommunityProjection();
        }
        if(this.isActive && filter.id === this.filterId && !REAL_FOLDERS.has(filter.id)) {
@@ -117,19 +117,19 @@ index 9ca7218..0de2efc 100644
          await this.validateListForFilter();
          for(let i = 0, length = dialogs.length; i < length; ++i) {
            const dialog = dialogs[i];
-@@ -461,6 +476,10 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
-   }
+@@ -465,6 +480,10 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
  
    public testDialogForFilter(dialog: Dialog) {
-+    if(hiddenChats.has(dialog.peerId)) {
+     const peerId = dialog.peerId!;
++    if(hiddenChats.has(peerId)) {
 +      return false;
 +    }
 +
-     const collapsedCommunityId = this.getCollapsedCommunityId(dialog.peerId);
+     const collapsedCommunityId = this.getCollapsedCommunityId(peerId);
      if(
        collapsedCommunityId &&
 diff --git a/src/components/chat/topbar.ts b/src/components/chat/topbar.ts
-index 34ff2e1..56254b6 100644
+index 182874d..a233ad9 100644
 --- a/src/components/chat/topbar.ts
 +++ b/src/components/chat/topbar.ts
 @@ -1,7 +1,6 @@
@@ -140,7 +140,15 @@ index 34ff2e1..56254b6 100644
  import mediaSizes, {ScreenSize} from '@helpers/mediaSizes';
  import rootScope, {BroadcastEvents} from '@lib/rootScope';
  import ButtonIcon from '@components/buttonIcon';
-@@ -257,9 +256,7 @@ export default class ChatTopbar {
+@@ -246,6 +245,7 @@ export default class ChatTopbar {
+ 
+     // Not the window's own `resize`: the columns have their old widths then, and a plate that wraps its text is measured by them
+     this.listenerSetter.add(mediaSizes)('resize', this.setFloating);
++    this.listenerSetter.add(mediaSizes)('changeScreen', this.onChangeScreen);
+ 
+     attachClickEvent(this.container, (e) => {
+       if(
+@@ -262,9 +262,7 @@ export default class ChatTopbar {
          return;
        } else {
          const avatar = findUpAvatar(e.target);
@@ -151,7 +159,7 @@ index 34ff2e1..56254b6 100644
            if(avatar.classList.contains('has-stories')) {
              return;
            }
-@@ -286,6 +283,11 @@ export default class ChatTopbar {
+@@ -291,6 +289,11 @@ export default class ChatTopbar {
          return;
        }
  
@@ -163,7 +171,7 @@ index 34ff2e1..56254b6 100644
        this.chat.pop();
      };
  
-@@ -810,6 +812,13 @@ export default class ChatTopbar {
+@@ -814,6 +817,13 @@ export default class ChatTopbar {
          showPeerReport(this.peerId);
        },
        verify: this.verifyIfCanReportChat
@@ -177,16 +185,19 @@ index 34ff2e1..56254b6 100644
      }, {
        icon: 'message_crossed',
        text: 'ClearHistory',
-@@ -1149,6 +1158,7 @@ export default class ChatTopbar {
+@@ -1157,6 +1167,10 @@ export default class ChatTopbar {
+     this.managers.appMessagesManager.togglePeerMute({peerId: this.peerId, threadId: this.chat.threadId});
    };
  
-   private onChangeScreen = (from: ScreenSize, to: ScreenSize) => {
++  private onChangeScreen = () => {
 +    this.updateBackButton();
-     this.onResize();
-   };
++  };
++
+   public destroy() {
+     this.listenerSetter.removeAll();
  
-@@ -1440,10 +1450,26 @@ export default class ChatTopbar {
-       });
+@@ -1481,10 +1495,26 @@ export default class ChatTopbar {
+       }
  
        this.container.classList.toggle('show-back-button', needArrowBack);
 -      this.setBackIcon(fromNews ? 'close' : 'left');
@@ -213,7 +224,7 @@ index 34ff2e1..56254b6 100644
    private setBackIcon(icon: Icon) {
      if(this.chat.isPreview || this.backIcon === icon) {
        return;
-@@ -1511,6 +1537,7 @@ export default class ChatTopbar {
+@@ -1547,6 +1577,7 @@ export default class ChatTopbar {
            peerId: usePeerId,
            dialog: true,
            withIcons: !threadId,
@@ -221,11 +232,25 @@ index 34ff2e1..56254b6 100644
            threadId: threadId,
            wrapOptions: {middleware},
            meAsNotes: this.chat.type === ChatType.Saved
+diff --git a/src/components/connectionStatus.ts b/src/components/connectionStatus.ts
+index b898240..f832e98 100644
+--- a/src/components/connectionStatus.ts
++++ b/src/components/connectionStatus.ts
+@@ -22,7 +22,8 @@ const HAVE_RECONNECT_BUTTON = false;
+ const MIN_STATUS_SCALE = .7;
+ 
+ /** What the chat list's title says while there is no status to tell */
+-export const APP_TITLE_KEY: LangPackKey = 'AppName';
++// not 'AppName': that string, from the bundle or the server's language pack, names the official app
++export const APP_TITLE_KEY: LangPackKey = 'Vault.Notification.Title';
+ 
+ export default class ConnectionStatusComponent {
+   public static CHANGE_STATE_DELAY = 400;
 diff --git a/src/components/dialogElement.ts b/src/components/dialogElement.ts
-index a8ddcb0..12e9383 100644
+index 0570657..a4963f2 100644
 --- a/src/components/dialogElement.ts
 +++ b/src/components/dialogElement.ts
-@@ -170,6 +170,7 @@ export type DialogElementOptions = {
+@@ -173,6 +173,7 @@ export type DialogElementOptions = {
    loadPromises?: Promise<any>[],
    fromName?: string,
    noIcons?: boolean,
@@ -233,7 +258,7 @@ index a8ddcb0..12e9383 100644
    threadId?: number,
    monoforumParentPeerId?: PeerId,
    wrapOptions: WrapSomethingOptions,
-@@ -236,6 +237,7 @@ export class DialogElement {
+@@ -239,6 +240,7 @@ export class DialogElement {
      loadPromises,
      fromName,
      noIcons,
@@ -241,7 +266,7 @@ index a8ddcb0..12e9383 100644
      threadId,
      monoforumParentPeerId,
      wrapOptions = {},
-@@ -334,6 +336,7 @@ export class DialogElement {
+@@ -339,6 +341,7 @@ export class DialogElement {
        dialog: meAsSaved,
        onlyFirstName,
        withIcons: !noIcons,
@@ -250,7 +275,7 @@ index a8ddcb0..12e9383 100644
        wrapOptions: titleWrapOptions,
        iconsColor: hotReloadGuard.appDialogsManager.getPrimaryColor(isActive),
 diff --git a/src/components/dialogsContextMenu.ts b/src/components/dialogsContextMenu.ts
-index 01da011..da2c52c 100644
+index 7ea7f1c..c9b01bf 100644
 --- a/src/components/dialogsContextMenu.ts
 +++ b/src/components/dialogsContextMenu.ts
 @@ -8,6 +8,10 @@ import {ButtonMenuItemOptionsVerifiable} from '@components/buttonMenu';
@@ -264,7 +289,7 @@ index 01da011..da2c52c 100644
  import showMutePopup from '@components/popups/mute';
  import {TabManagers} from '@lib/managers';
  import {CAN_HIDE_TOPIC, FOLDER_ID_ALL, FOLDER_ID_ARCHIVE, GENERAL_TOPIC_ID, REAL_FOLDER_ID, REAL_FOLDERS, REPLIES_PEER_ID, VERIFICATION_CODES_BOT_ID} from '@appManagers/constants';
-@@ -365,6 +369,15 @@ export default class DialogsContextMenu {
+@@ -386,6 +390,15 @@ export default class DialogsContextMenu {
          !this.monoforumParentPeerId &&
          this.dialog.folder_id === FOLDER_ID_ARCHIVE &&
          this.peerId !== rootScope.myId
@@ -280,9 +305,9 @@ index 01da011..da2c52c 100644
      }, {
        icon: 'group',
        text: 'Community.ShowSeparately',
-@@ -441,6 +454,14 @@ export default class DialogsContextMenu {
-       text: 'DeleteFromRecent',
-       onClick: () => this.managers.appUsersManager.removeRecentSearch(this.peerId),
+@@ -469,6 +482,14 @@ export default class DialogsContextMenu {
+         if(this.peerId) this.managers.appUsersManager.removeRecentSearch(this.peerId);
+       },
        verify: () => !!this.options.recentSearch
 +    }, {
 +      icon: 'download',
@@ -295,7 +320,7 @@ index 01da011..da2c52c 100644
      }, {
        icon: 'message_crossed',
        text: 'ClearHistory',
-@@ -545,6 +566,20 @@ export default class DialogsContextMenu {
+@@ -578,6 +599,20 @@ export default class DialogsContextMenu {
      }
    };
  
@@ -314,10 +339,10 @@ index 01da011..da2c52c 100644
 +  };
 +
    private onHideTopicClick = () => {
+     if(!this.peerId || !this.threadId) return;
      this.managers.appMessagesManager.editForumTopic({
-       peerId: this.peerId,
 diff --git a/src/components/foldersTabs.tsx b/src/components/foldersTabs.tsx
-index 9d1cd51..13e275e 100644
+index 415d8da..d87c1a1 100644
 --- a/src/components/foldersTabs.tsx
 +++ b/src/components/foldersTabs.tsx
 @@ -2,33 +2,64 @@ import Badge from '@components/badge';
@@ -404,7 +429,7 @@ index 9d1cd51..13e275e 100644
        </Tabs.MenuScrollable>
      </Tabs>
 diff --git a/src/components/generateTitleIcons.ts b/src/components/generateTitleIcons.ts
-index d30c864..aa16d40 100644
+index 7d2a53c..d6af755 100644
 --- a/src/components/generateTitleIcons.ts
 +++ b/src/components/generateTitleIcons.ts
 @@ -1,6 +1,6 @@
@@ -450,12 +475,12 @@ index d30c864..aa16d40 100644
      const span = document.createElement('span');
      span.append(i18n('ChannelDirectMessages.Badge'));
 diff --git a/src/components/news/news.module.scss b/src/components/news/news.module.scss
-index 1dfd274..f66c4c3 100644
+index 95b2e5a..f72a15b 100644
 --- a/src/components/news/news.module.scss
 +++ b/src/components/news/news.module.scss
-@@ -39,14 +39,6 @@ $two-columns-from: 48rem;
+@@ -41,14 +41,6 @@ $two-columns-from: 48rem;
    position: absolute;
-   inset-block: 0;
+   inset-block: var(--topbar-floating-height) 0;
    inset-inline: $column-center-docked-shift;
 -
 -  @include respond-to(floating-left-sidebar) {
@@ -469,22 +494,22 @@ index 1dfd274..f66c4c3 100644
    overflow: hidden;
    pointer-events: auto;
 diff --git a/src/components/passcodeLock/passcodeLockScreenController.tsx b/src/components/passcodeLock/passcodeLockScreenController.tsx
-index 4319f90..af8d9c9 100644
+index fa65540..50587ea 100644
 --- a/src/components/passcodeLock/passcodeLockScreenController.tsx
 +++ b/src/components/passcodeLock/passcodeLockScreenController.tsx
-@@ -12,6 +12,10 @@ import EncryptionKeyStore, {importEncryptionKey} from '@lib/passcode/keyStore';
+@@ -13,7 +13,10 @@ import EncryptionKeyStore, {importEncryptionKey} from '@lib/passcode/keyStore';
  import sessionStorage from '@lib/sessionStorage';
  import rootScope from '@lib/rootScope';
  import StaticUtilityClass from '@lib/staticUtilityClass';
 +import idleController from '@helpers/idleController';
-+import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
+ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 +import {recallPasscodeKey, rememberPasscodeKey} from '@lib/vault/passcodeKeyApp';
 +import DeferredIsUsingPasscode from '@lib/passcode/deferredIsUsingPasscode';
  
  
  export default class PasscodeLockScreenController extends StaticUtilityClass {
-@@ -22,6 +26,10 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
-   private static appStartupDeferred = deferredPromise<void>();
+@@ -25,6 +28,10 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+   private static appStartupDeferred: CancellablePromise<void> | undefined = deferredPromise<void>();
  
    private static isLocked?: boolean;
 +  // the worker runs on a remembered key behind the lock screen
@@ -494,7 +519,7 @@ index 4319f90..af8d9c9 100644
    private static savedHash: string = '';
  
    public static getIsLocked() {
-@@ -48,8 +56,44 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -54,8 +61,44 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
      return false;
    }
  
@@ -539,7 +564,7 @@ index 4319f90..af8d9c9 100644
  
      const isLocked = hasStoredEncryptionHash ?
        false :
-@@ -69,7 +113,7 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+@@ -75,7 +118,7 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
    public static async waitForUnlock(isLockedCallback: () => Promise<void>) {
      this.checkLockState(isLockedCallback);
      await this.appStartupDeferred;
@@ -548,9 +573,9 @@ index 4319f90..af8d9c9 100644
    }
  
    public static async lockOtherTabs() {
-@@ -82,6 +126,10 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
- 
-     this.isLocked = true;
+@@ -90,6 +133,10 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+     // * locked again while the app was being opened behind the screen: that unlock is over
+     this.isUnlocking = false;
      rootScope.dispatchEventSingle('app_locked');
 +    // An open chat reads what comes in, and a read message gets no notification: a locked client sits on the start
 +    // page, and until the open chat has left, its read marks wait
@@ -559,17 +584,17 @@ index 4319f90..af8d9c9 100644
  
      if(this.appStartupDeferred) {
        this.savedHash = window.location.hash;
-@@ -153,6 +201,8 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
-     this.mountedElement = undefined;
+@@ -195,6 +242,8 @@ export default class PasscodeLockScreenController extends StaticUtilityClass {
+     this.dispose = undefined;
  
      this.isLocked = false;
 +    this.releaseFocus?.();
 +    this.releaseFocus = undefined;
      if(this.savedHash) {
        appNavigationController.overrideHash(this.savedHash, true);
-     }
+       this.savedHash = '';
 diff --git a/src/components/peerTitle.ts b/src/components/peerTitle.ts
-index 15ee664..2d53bbb 100644
+index cfec699..2b65aef 100644
 --- a/src/components/peerTitle.ts
 +++ b/src/components/peerTitle.ts
 @@ -28,6 +28,7 @@ export type PeerTitleOptions = {
@@ -580,20 +605,20 @@ index 15ee664..2d53bbb 100644
    noPremiumIcon?: boolean,
    clickableEmojiStatus?: boolean,
    threadId?: number,
-@@ -223,7 +224,7 @@ export default class PeerTitle {
-           peerId,
+@@ -224,7 +225,7 @@ export default class PeerTitle {
            threadId
          }),
--        (this.options.withIcons && generateTitleIcons({peerId, clickableEmojiStatus: this.options.clickableEmojiStatus, noPremiumIcon: this.options.noPremiumIcon, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}})) ||
-+        (this.options.withIcons && generateTitleIcons({peerId, clickableEmojiStatus: this.options.clickableEmojiStatus, noPremiumIcon: this.options.noPremiumIcon, mutualContact: this.options.withMutualContact, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}})) ||
-           (this.options.withPremiumIcon && generateTitleIcons({peerId, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}, noVerifiedIcon: true, noFakeIcon: true})),
-         getTopicIconPromise
-       ]);
+         this.options.withIcons ?
+-          generateTitleIcons({peerId, clickableEmojiStatus: this.options.clickableEmojiStatus, noPremiumIcon: this.options.noPremiumIcon, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}}) :
++          generateTitleIcons({peerId, clickableEmojiStatus: this.options.clickableEmojiStatus, noPremiumIcon: this.options.noPremiumIcon, mutualContact: this.options.withMutualContact, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}}) :
+           this.options.withPremiumIcon ?
+             generateTitleIcons({peerId, wrapOptions: {...this.options.wrapOptions, textColor: this.options.iconsColor || this.options.wrapOptions?.textColor}, noVerifiedIcon: true, noFakeIcon: true}) :
+             undefined,
 diff --git a/src/components/sidebarLeft/contactsList.tsx b/src/components/sidebarLeft/contactsList.tsx
-index 68bf1d8..22dae9a 100644
+index d45d5a3..fe493ca 100644
 --- a/src/components/sidebarLeft/contactsList.tsx
 +++ b/src/components/sidebarLeft/contactsList.tsx
-@@ -293,7 +293,8 @@ export default function ContactsList(props: {
+@@ -299,7 +299,8 @@ export default function ContactsList(props: {
        wrapOptions: {
          middleware: middlewareHelper.get()
        },
@@ -604,7 +629,7 @@ index 68bf1d8..22dae9a 100644
  
      const {listEl, lastMessageSpan} = dialogElement.dom;
 diff --git a/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx b/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx
-index 6a3283a..1ffe747 100644
+index 6e0180e..fc02220 100644
 --- a/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx
 +++ b/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx
 @@ -1,4 +1,4 @@
@@ -613,8 +638,8 @@ index 6a3283a..1ffe747 100644
  import buttonKeyDown from '@helpers/solid/buttonKeyDown';
  import Modes from '@config/modes';
  import {keepMe} from '@helpers/keepMe';
-@@ -6,15 +6,22 @@ import createMiddleware from '@helpers/solid/createMiddleware';
- import {CustomEmojiRendererElement} from '@lib/customEmoji/renderer';
+@@ -8,15 +8,22 @@ import {CustomEmojiRendererElement} from '@lib/customEmoji/renderer';
+ import type {LangPackKey} from '@lib/langPack';
  import {useHotReloadGuard} from '@lib/solidjs/hotReloadGuard';
  import Badge from '@components/badge';
 +import {FOLDER_ID_ALL} from '@appManagers/constants';
@@ -634,11 +659,11 @@ index 6a3283a..1ffe747 100644
  type FolderItemProps = FolderItemPayload & {
 +  // a folder's item follows the folder tabs setting; the menu buttons have no folder
 +  filter?: MyDialogFilter,
-   ref?: (el: HTMLDivElement | null) => void,
+   ref?: (el: HTMLDivElement) => void,
    class?: string,
    selected?: boolean,
-@@ -22,26 +29,29 @@ type FolderItemProps = FolderItemPayload & {
-   'aria-label'?: string
+@@ -25,26 +32,29 @@ type FolderItemProps = FolderItemPayload & {
+   ariaLabel?: LangPackKey
  };
  
 -const ICON_SIZE = 30;
@@ -653,7 +678,7 @@ index 6a3283a..1ffe747 100644
 +  const showName = () => !props.filter || mode() !== 'icon';
 +  const nameOnHover = () => {
 +    if(showName()) return undefined;
-+    return props.filter.id === FOLDER_ID_ALL ? I18n.format('FilterAllChats', true) : props.filter.title.text;
++    return props.filter!.id === FOLDER_ID_ALL ? I18n.format('FilterAllChats', true) : props.filter!.title.text;
 +  };
  
    const hasNotifications = () => !!props.notifications?.count;
@@ -674,8 +699,8 @@ index 6a3283a..1ffe747 100644
 +    const fragment = wrapFolderTitle(text, middleware, true);
  
      createEffect(() => {
-       const renderer: CustomEmojiRendererElement = span.querySelector('custom-emoji-renderer-element');
-@@ -53,10 +63,6 @@ export default function FolderItem(props: FolderItemProps) {
+       const renderer: CustomEmojiRendererElement | null = span.querySelector('custom-emoji-renderer-element');
+@@ -56,10 +66,6 @@ export default function FolderItem(props: FolderItemProps) {
      return span;
    });
  
@@ -683,20 +708,20 @@ index 6a3283a..1ffe747 100644
 -    hasCustomIcon() && setFailedToFetchIconDoc(false);
 -  });
 -
+   const ariaLabelRef = localizedAriaLabelRef(props);
+ 
    return (
-     <div
-       use:ripple
-@@ -70,7 +76,8 @@ export default function FolderItem(props: FolderItemProps) {
+@@ -76,7 +82,8 @@ export default function FolderItem(props: FolderItemProps) {
        }}
        role="button"
        tabindex={Modes.a11y ? 0 : undefined}
--      aria-label={props['aria-label']}
+-      aria-label={ariaLabelRef ? undefined : props['aria-label']}
 +      title={nameOnHover()}
-+      aria-label={props['aria-label'] ?? nameOnHover()}
++      aria-label={ariaLabelRef ? undefined : props['aria-label'] ?? nameOnHover()}
        aria-pressed={props.selected ? 'true' : undefined}
        {...(props.id !== undefined ?
          {'data-filter-id': props.id} :
-@@ -79,22 +86,15 @@ export default function FolderItem(props: FolderItemProps) {
+@@ -85,22 +92,15 @@ export default function FolderItem(props: FolderItemProps) {
        onClick={props.onClick}
        onKeyDown={buttonKeyDown}
      >
@@ -728,10 +753,10 @@ index 6a3283a..1ffe747 100644
        </Show>
        <Show when={hasNotifications()}>
 diff --git a/src/components/sidebarLeft/index.ts b/src/components/sidebarLeft/index.ts
-index 6075c26..22ce95a 100644
+index 78a7c01..026e99e 100644
 --- a/src/components/sidebarLeft/index.ts
 +++ b/src/components/sidebarLeft/index.ts
-@@ -49,7 +49,12 @@ import {DIALOG_LIST_ELEMENT_TAG} from '@components/dialogElement';
+@@ -52,7 +52,12 @@ import {DIALOG_LIST_ELEMENT_TAG} from '@components/dialogElement';
  import apiManagerProxy from '@lib/apiManagerProxy';
  import {FOLDER_ID_ARCHIVE, TEST_NO_STORIES} from '@appManagers/constants';
  import mediaSizes from '@helpers/mediaSizes';
@@ -744,8 +769,8 @@ index 6075c26..22ce95a 100644
 +} from '@helpers/updateColumnWidths';
  import installColumnResize from '@helpers/installColumnResize';
  import {fastRaf} from '@helpers/schedulers';
- import {getInstallPrompt} from '@helpers/dom/installPrompt';
-@@ -58,6 +63,8 @@ import openClientPip, {closeClientPip, isClientPipOpen} from '@components/client
+ import fastSmoothScroll, {FocusDirection} from '@helpers/fastSmoothScroll';
+@@ -62,6 +67,8 @@ import openClientPip, {closeClientPip, isClientPipOpen} from '@components/client
  import liteMode, {AnimationLevel} from '@helpers/liteMode';
  import {AppPowerSavingTab} from '@components/solidJsTabs/tabs';
  import {AppMyStoriesTab} from '@components/solidJsTabs/tabs';
@@ -754,15 +779,15 @@ index 6075c26..22ce95a 100644
  import {AppPasscodeLockTab} from '@components/solidJsTabs/tabs';
  import Icon from '@components/icon';
  import AppSelectPeers from '@components/appSelectPeers';
-@@ -230,6 +237,7 @@ export class AppSidebarLeft extends SidebarSlider {
+@@ -241,6 +248,7 @@ export class AppSidebarLeft extends SidebarSlider {
  
      this.newBtnMenu = this.createNewChatsMenuButton();
-     sidebarHeader.nextElementSibling.append(this.newBtnMenu);
-+    sidebarHeader.nextElementSibling.append(this.createCollapseButton());
+     sidebarContent.append(this.newBtnMenu);
++    sidebarContent.append(this.createCollapseButton());
  
      this.updateBtn = document.createElement('div');
      this.updateBtn.className = 'btn-circle rp btn-corner z-depth-1 btn-update is-hidden';
-@@ -508,10 +516,8 @@ export class AppSidebarLeft extends SidebarSlider {
+@@ -530,10 +538,8 @@ export class AppSidebarLeft extends SidebarSlider {
    }
  
    public isCollapsed() {
@@ -775,7 +800,7 @@ index 6075c26..22ce95a 100644
      return this.sidebarEl.classList.contains('is-collapsed');
    }
  
-@@ -758,6 +764,15 @@ export class AppSidebarLeft extends SidebarSlider {
+@@ -784,6 +790,15 @@ export class AppSidebarLeft extends SidebarSlider {
        },
        separator: true
      }, btnArchive, {
@@ -791,7 +816,7 @@ index 6075c26..22ce95a 100644
        iconElement: newspaperMenuIcon(),
        text: 'News',
        onClick: () => {
-@@ -1163,6 +1178,29 @@ export class AppSidebarLeft extends SidebarSlider {
+@@ -1192,6 +1207,29 @@ export class AppSidebarLeft extends SidebarSlider {
      return btnMenu;
    }
  
@@ -821,7 +846,7 @@ index 6075c26..22ce95a 100644
    private createNewChatsSubmenu() {
      return ButtonMenu({
        buttons: this.createNewChatsMenuOptions(true, true)
-@@ -1901,7 +1939,7 @@ export class AppSidebarLeft extends SidebarSlider {
+@@ -2013,7 +2051,7 @@ export class AppSidebarLeft extends SidebarSlider {
      const checkChannelsVisiblity = async() => {
        const managers = bindManagersToSession(this.managers);
        if(!this.searchSuper) return;
@@ -831,7 +856,7 @@ index 6075c26..22ce95a 100644
        if(!this.searchSuper) return;
        let hasChannels = false;
 diff --git a/src/components/sidebarLeft/lockButton.tsx b/src/components/sidebarLeft/lockButton.tsx
-index 6ff65f2..0c8b7e5 100644
+index 5617076..c73c25e 100644
 --- a/src/components/sidebarLeft/lockButton.tsx
 +++ b/src/components/sidebarLeft/lockButton.tsx
 @@ -1,6 +1,5 @@
@@ -842,8 +867,8 @@ index 6ff65f2..0c8b7e5 100644
  import {createEffect, createRoot, createSignal, onCleanup} from 'solid-js';
  
 @@ -50,9 +49,8 @@ const LockButton = () => {
+     ref={button}
      class="btn-icon sidebar-lock-button"
-     aria-label={I18n.format('PasscodeLock.TapToLock', true)}
      onClick={() => {
 -      apiManagerProxy.willLock();
        PasscodeLockScreenController.lock(iconWrapper, () => {
@@ -853,7 +878,7 @@ index 6ff65f2..0c8b7e5 100644
        });
      }}
 diff --git a/src/components/sidebarLeft/tabs/chatFolders.tsx b/src/components/sidebarLeft/tabs/chatFolders.tsx
-index 7064917..be700bc 100644
+index 0d67c94..4987810 100644
 --- a/src/components/sidebarLeft/tabs/chatFolders.tsx
 +++ b/src/components/sidebarLeft/tabs/chatFolders.tsx
 @@ -31,6 +31,7 @@ import CheckboxFieldTsx from '@components/checkboxFieldTsx';
@@ -864,7 +889,7 @@ index 7064917..be700bc 100644
  
  type FolderRow = {
    container: HTMLElement,
-@@ -467,6 +468,7 @@ const ChatFolders: Component = () => {
+@@ -472,6 +473,7 @@ const ChatFolders: Component = () => {
            </Row>
          </Section>
        </Show>
@@ -873,7 +898,7 @@ index 7064917..be700bc 100644
          <form>
            <Row>
 diff --git a/src/components/sidebarLeft/tabs/editFolder.tsx b/src/components/sidebarLeft/tabs/editFolder.tsx
-index 7a54f12..6fcb667 100644
+index ace41d9..9f52a91 100644
 --- a/src/components/sidebarLeft/tabs/editFolder.tsx
 +++ b/src/components/sidebarLeft/tabs/editFolder.tsx
 @@ -40,6 +40,8 @@ import {mountSolidComponent} from '@helpers/solid/wrapSolidComponent';
@@ -887,7 +912,7 @@ index 7a54f12..6fcb667 100644
    icon: Icon,
 @@ -66,6 +68,7 @@ const EditFolder: Component = () => {
    let showMoreClicked: {[key in 'includePeerIds' | 'excludePeerIds']?: boolean} = {};
-   const [tagTitle, setTagTitle] = createSignal<TextWithEntities>();
+   const [tagTitle, setTagTitle] = createSignal<TextWithEntities>({_: 'textWithEntities', text: '', entities: []});
    const [tagColor, setTagColor] = createSignal<number>();
 +  const [iconKey, setIconKey] = createSignal<FolderIconKey>();
  
@@ -935,10 +960,10 @@ index 7a54f12..6fcb667 100644
      excludePeerIds,
      tagColorSection,
 diff --git a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
-index 6ba9559..4edfea3 100644
+index ae00259..7081399 100644
 --- a/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
 +++ b/src/components/sidebarLeft/tabs/privacyAndSecurity.tsx
-@@ -237,6 +237,10 @@ const PrivacyAndSecurity: Component = () => {
+@@ -243,6 +243,10 @@ const PrivacyAndSecurity: Component = () => {
                  <Row.Title>{i18n('PasscodeLock.Item.Title')}</Row.Title>
                  <Row.Subtitle>{passcodeSubtitle()}</Row.Subtitle>
                </Row>
@@ -949,7 +974,7 @@ index 6ba9559..4edfea3 100644
                <Row clickable={() => {
                  if(twoFactorFrozen()) return;
                  setTwoFactorFrozen(true);
-@@ -260,25 +264,27 @@ const PrivacyAndSecurity: Component = () => {
+@@ -266,25 +270,27 @@ const PrivacyAndSecurity: Component = () => {
                    <Row.Subtitle>{emailSubtitle()}</Row.Subtitle>
                  </Row>
                </Show>
@@ -996,7 +1021,7 @@ index 6ba9559..4edfea3 100644
              </>
            ),
            middleware: tab.middlewareHelper.get()
-@@ -332,7 +338,7 @@ const PrivacyAndSecurity: Component = () => {
+@@ -338,7 +344,7 @@ const PrivacyAndSecurity: Component = () => {
          });
  
          promises.push(updateActiveWebsites(p.webAuthorizations));
@@ -1006,10 +1031,10 @@ index 6ba9559..4edfea3 100644
  
          function updateAutoDeleteRow() {
 diff --git a/src/components/sidebarLeft/tabs/settings.tsx b/src/components/sidebarLeft/tabs/settings.tsx
-index 321e317..b36da72 100644
+index 950d195..6fd3ef8 100644
 --- a/src/components/sidebarLeft/tabs/settings.tsx
 +++ b/src/components/sidebarLeft/tabs/settings.tsx
-@@ -40,6 +40,7 @@ import type {WalletStatus} from '@appManagers/appWalletManager';
+@@ -41,6 +41,7 @@ import type {WalletStatus} from '@appManagers/appWalletManager';
  import bigInt from 'big-integer';
  import {splitGrams} from '@components/wallet/format';
  import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';
@@ -1017,7 +1042,7 @@ index 321e317..b36da72 100644
  
  const WALLET_BALANCE_SHOWN_FROM = 10_000_000;
  /** the Money row's "New" goes four weeks after the wallet came out, 2026-09-29 (Android TextCell.applyNewSpanTimed) */
-@@ -442,6 +443,13 @@ const Settings = () => {
+@@ -444,6 +445,13 @@ const Settings = () => {
          </Section>
        </Show>
        <Section>
@@ -1032,10 +1057,10 @@ index 321e317..b36da72 100644
            <Row.Icon icon="faq_filled" />
            <Row.Title>{i18n('TelegramFaq')}</Row.Title>
 diff --git a/src/components/solidJsTabs/tabs.ts b/src/components/solidJsTabs/tabs.ts
-index df03dff..72518dc 100644
+index 4160f17..f131d7d 100644
 --- a/src/components/solidJsTabs/tabs.ts
 +++ b/src/components/solidJsTabs/tabs.ts
-@@ -504,6 +504,18 @@ export const AppNewGroupTab =
+@@ -505,6 +505,18 @@ export const AppNewGroupTab =
  (AppNewGroupTab as any).noSame = true;
  
  
@@ -1070,7 +1095,7 @@ index c56b3ce..ee6e493 100644
  
  if(App.isMainDomain) {
 diff --git a/src/env.d.ts b/src/env.d.ts
-index 4002724..c1ee84d 100644
+index 168ebe3..cf308a0 100644
 --- a/src/env.d.ts
 +++ b/src/env.d.ts
 @@ -7,6 +7,8 @@ interface ImportMetaEnv {
@@ -1095,10 +1120,10 @@ index 821fd45..8f28f44 100644
  
  export default IS_WEB_AUTHN_SUPPORTED;
 diff --git a/src/helpers/mediaSizes.ts b/src/helpers/mediaSizes.ts
-index faa1fc7..3055cac 100644
+index 157659d..b8ea480 100644
 --- a/src/helpers/mediaSizes.ts
 +++ b/src/helpers/mediaSizes.ts
-@@ -150,7 +150,8 @@ class MediaSizes extends EventListenerBase<{
+@@ -158,7 +158,8 @@ class MediaSizes extends EventListenerBase<{
      this.activeScreen = activeScreen;
      this.isMobile = isMobile;
      this.isLessThanFloatingLeftSidebar = isLessThanFloatingLeftSidebar;
@@ -1109,10 +1134,10 @@ index faa1fc7..3055cac 100644
  
      setStore({
 diff --git a/src/helpers/updateColumnWidths.ts b/src/helpers/updateColumnWidths.ts
-index ef71766..bd6174b 100644
+index 5bfe977..d00e075 100644
 --- a/src/helpers/updateColumnWidths.ts
 +++ b/src/helpers/updateColumnWidths.ts
-@@ -106,12 +106,12 @@ export function setFoldersSidebarShown(value: boolean): void {
+@@ -105,12 +105,12 @@ export function setFoldersSidebarShown(value: boolean): void {
  function computeVisualLeftWidth(): number {
    const vw = getAppWindow().innerWidth;
    const isMobile = mediaSizes.isMobile;
@@ -1127,7 +1152,7 @@ index ef71766..bd6174b 100644
    return userPreferredLeftWidth ?? defaultColumnWidth;
  }
  
-@@ -119,12 +119,11 @@ function computeVisualLeftWidth(): number {
+@@ -118,12 +118,11 @@ function computeVisualLeftWidth(): number {
  function computeLayoutLeftWidth(): number {
    const vw = getAppWindow().innerWidth;
    const isMobile = mediaSizes.isMobile;
@@ -1141,7 +1166,7 @@ index ef71766..bd6174b 100644
    return userPreferredLeftWidth ?? defaultColumnWidth;
  }
  
-@@ -174,11 +173,9 @@ export default function updateColumnWidths(): void {
+@@ -175,11 +174,9 @@ export default function updateColumnWidths(): void {
    // collapsing the messages column to 0 / a tiny centered strip.
    const floats = isMobile || availableWidth < rightColumnFits;
    const middleWidth = isMobile ? vw : availableWidth - PAGE_CHATS_PADDING * 2;
@@ -1155,12 +1180,12 @@ index ef71766..bd6174b 100644
 +  const chatAvailableWidth = isMobile ?
      middleWidth :
      availableWidth - foldersOffset - layoutLeftWidth - PAGE_CHATS_PADDING * 3;
-   const chatWidth = isMobile ? vw : Math.min(chatAvailableWidth, CHAT_WIDTH_MAX);
+   // Said through `100vw`, so that it stays the same text while the window is resized: written on the root, it restyles the whole page.
 diff --git a/src/lang.ts b/src/lang.ts
-index 7c2d06a..2521a0a 100644
+index 2562186..498d806 100644
 --- a/src/lang.ts
 +++ b/src/lang.ts
-@@ -6084,6 +6084,92 @@ const lang = {
+@@ -6250,6 +6250,92 @@ const lang = {
    'Text.Context.Copy.Email': 'Copy Email',
  
    'PasscodeLock.Title': 'Passcode',
@@ -1265,7 +1290,7 @@ index 13a5060..96c8932 100644
    'Login.PhoneLabelInvalid': 'Phone Number Invalid',
    'Login.StartText': 'Please confirm your country code\nand enter your phone number.',
 diff --git a/src/lib/apiManagerProxy.ts b/src/lib/apiManagerProxy.ts
-index 5911949..a4654ac 100644
+index 57612e4..d522897 100644
 --- a/src/lib/apiManagerProxy.ts
 +++ b/src/lib/apiManagerProxy.ts
 @@ -56,6 +56,7 @@ import makeError from '@helpers/makeError';
@@ -1276,7 +1301,7 @@ index 5911949..a4654ac 100644
  import I18n from '@lib/langPack';
  import {NOTIFICATION_BADGE_PATH} from '@config/notifications';
  import {createAppURLForAccount} from '@lib/accounts/createAppURLForAccount';
-@@ -541,11 +542,17 @@ class ApiManagerProxy extends MTProtoMessagePort {
+@@ -564,11 +565,17 @@ class ApiManagerProxy extends MTProtoMessagePort {
          const managers = createProxiedManagersForAccount(accountNumber);
          const peerId = payload.callerId.toPeerId();
          const peer = await managers.appPeersManager.getPeer(peerId);
@@ -1297,10 +1322,10 @@ index 5911949..a4654ac 100644
          });
          notification.onclick = () => {
 diff --git a/src/lib/appDialogsManager.ts b/src/lib/appDialogsManager.ts
-index b192179..d1689cd 100644
+index 9eec927..759c11a 100644
 --- a/src/lib/appDialogsManager.ts
 +++ b/src/lib/appDialogsManager.ts
-@@ -142,6 +142,7 @@ import forgetSettledRequest from '@helpers/forgetSettledRequest';
+@@ -146,6 +146,7 @@ import forgetSettledRequest from '@helpers/forgetSettledRequest';
  import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
  import {getManagersSession, isSessionLeaving} from '@lib/accounts/getCurrentAccount';
  import getFolderTabsOrder from '@appManagers/utils/dialogs/getFolderTabsOrder';
@@ -1308,7 +1333,7 @@ index b192179..d1689cd 100644
  
  const MIN_DIALOGS_WITHOUT_CONTACTS = 10;
  
-@@ -280,6 +281,9 @@ export class AppDialogsManager {
+@@ -284,6 +285,9 @@ export class AppDialogsManager {
    private foldersOverlay: HTMLElement;
  
    private lazyLoadQueue: LazyLoadQueue;
@@ -1318,16 +1343,16 @@ index b192179..d1689cd 100644
  
    public start() {
      const managers = this.managers = getProxiedManagers();
-@@ -331,7 +335,7 @@ export class AppDialogsManager {
+@@ -335,7 +339,7 @@ export class AppDialogsManager {
            const newIndex = clamp(
              xDiff < 0 ? prevIndex + 1 : prevIndex - 1,
              0,
 -            folders.folderItems.length - 1
 +            folders.visibleFolderItems().length - 1
            );
-           folders.onClick()(newIndex);
+           folders.onClick()?.(newIndex);
          },
-@@ -512,6 +516,11 @@ export class AppDialogsManager {
+@@ -487,6 +491,11 @@ export class AppDialogsManager {
    }
  
    private destroyFilter(filterId: number) {
@@ -1339,7 +1364,7 @@ index b192179..d1689cd 100644
      const elements = this.filtersRendered[filterId];
      elements.topNotification?.dispose();
      elements.container.remove();
-@@ -562,13 +571,19 @@ export class AppDialogsManager {
+@@ -593,13 +602,19 @@ export class AppDialogsManager {
    }
  
    private async pickFolder(index: number) {
@@ -1351,13 +1376,13 @@ index b192179..d1689cd 100644
      // the folder at that place: its tab, or, before the tabs come, for the start's own pick its first folder, if it is
 -    // still there (any other pick then is of All: the open folder removed, the folder limit lowered)
 -    const folderAt = () => folderItems[index]?.filter.id ?? (
--      !index && this.filterId === -1 && this.filtersRendered[this.startFolderId] ? this.startFolderId : FOLDER_ID_ALL
+-      !index && this.filterId === -1 && this.startFolderId !== undefined && this.filtersRendered[this.startFolderId] ? this.startFolderId : FOLDER_ID_ALL
 -    );
 +    // still there (any other pick then is of the first tab shown, or All when none is)
 +    const folderAt = () => {
 +      const items = visibleFolderItems();
 +      return items[index]?.filter.id ?? (
-+        !index && this.filterId === -1 && this.filtersRendered[this.startFolderId] ?
++        !index && this.filterId === -1 && this.startFolderId !== undefined && this.filtersRendered[this.startFolderId] ?
 +          this.startFolderId :
 +          items[0]?.id ?? FOLDER_ID_ALL
 +      );
@@ -1365,7 +1390,7 @@ index b192179..d1689cd 100644
      let id = folderAt();
      const wasFilterId = this.filterId;
      const startPick = this.startPick;
-@@ -582,7 +597,7 @@ export class AppDialogsManager {
+@@ -613,7 +628,7 @@ export class AppDialogsManager {
      // the first folder's is open as it is. A pick of a start (the start's own, or one made while the start has no folder
      // open) is of that start: one replaced while it waited changes nothing (`startAttempt`)
      const start = startPick ? startPick.start : wasFilterId === -1 ? this.startAttempt : undefined;
@@ -1374,7 +1399,7 @@ index b192179..d1689cd 100644
      if(start && !this.isStartCurrent(start)) {
        return false;
      }
-@@ -590,7 +605,7 @@ export class AppDialogsManager {
+@@ -621,7 +636,7 @@ export class AppDialogsManager {
      // the start's pick that waited (a tab of the sidebar asked about its unsaved edits) while the folders' tabs came: the
      // folder now at its place is the one opened (the start's gate waits for it) and its tab is marked, as the start marks
      // it for a pick that did not wait (`onStateLoaded`)
@@ -1383,7 +1408,7 @@ index b192179..d1689cd 100644
      if(!hadTab) {
        id = folderAt();
      }
-@@ -639,7 +654,7 @@ export class AppDialogsManager {
+@@ -670,7 +685,7 @@ export class AppDialogsManager {
      const promise = this.setFilterIdAndChangeTab(id);
      // no tab to pick yet (the list comes before the folders' tabs, `onStateLoaded`): the slider is handed the list itself,
      // so that it is the one to put it away when another is picked
@@ -1392,7 +1417,7 @@ index b192179..d1689cd 100644
        this.showFolderWithoutTab(id);
      }
  
-@@ -658,10 +673,10 @@ export class AppDialogsManager {
+@@ -689,10 +704,10 @@ export class AppDialogsManager {
     * stays the one the next pick puts away
     */
    private pickForStart(start: AppDialogsManager['startAttempt'], index: number, marking?: boolean) {
@@ -1404,8 +1429,8 @@ index b192179..d1689cd 100644
 +      untrack(() => visibleFolderItems()[index]?.id) === this.filterId &&
        !this.folders.menu?.children[index]?.classList.contains('active')
      ) {
-       this.foldersSlider.setFrom(undefined);
-@@ -683,6 +698,62 @@ export class AppDialogsManager {
+       this.foldersSlider.setFrom(undefined!);
+@@ -714,6 +729,62 @@ export class AppDialogsManager {
      this.foldersSlider.showInstantly(this.filtersRendered[filterId]?.container);
    }
  
@@ -1440,8 +1465,8 @@ index b192179..d1689cd 100644
 +    const allRendered = this.filtersRendered[FOLDER_ID_ALL];
 +
 +    // Off the DOM while hidden: the tabs left and the folder lists must share their indexes.
-+    if(allRendered) {
-+      const container = allRendered.container;
++    const container = allRendered?.container;
++    if(container) {
 +      if(hidden) {
 +        if(container.parentElement) container.remove();
 +      } else if(!container.parentElement) {
@@ -1468,7 +1493,7 @@ index b192179..d1689cd 100644
    /** A chat read while only unread ones are shown stays until the list is built again */
    public async setUnreadOnly(value: boolean, filterId = this.filterId) {
      const [unreadOnly, setUnreadOnly] = useChatListUnreadOnly();
-@@ -948,6 +1019,8 @@ export class AppDialogsManager {
+@@ -984,6 +1055,8 @@ export class AppDialogsManager {
    }
  
    private initListeners() {
@@ -1477,7 +1502,7 @@ index b192179..d1689cd 100644
      rootScope.addEventListener('folder_unread', (folder) => {
        if(folder.id < 0 && this.xd) {
          const managers = bindManagersToSession(this.managers);
-@@ -1012,6 +1085,8 @@ export class AppDialogsManager {
+@@ -1048,6 +1121,8 @@ export class AppDialogsManager {
          if(!this.filtersRendered[filter.id]) {
            this.addFilter(filter);
          }
@@ -1486,7 +1511,7 @@ index b192179..d1689cd 100644
        });
      });
  
-@@ -1028,11 +1103,17 @@ export class AppDialogsManager {
+@@ -1064,11 +1139,17 @@ export class AppDialogsManager {
        }, {defer: true}));
      });
  
@@ -1504,28 +1529,28 @@ index b192179..d1689cd 100644
      });
  
      rootScope.addEventListener('filter_order', async(order) => {
-@@ -1057,7 +1138,9 @@ export class AppDialogsManager {
+@@ -1093,7 +1174,9 @@ export class AppDialogsManager {
  
          this.xds[filterId].setIndexKey(indexKey);
  
--        positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId);
+-        positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId ?? 0);
 +        if(!(filterId === FOLDER_ID_ALL && hideAllTab.isEnabled())) {
-+          positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId);
++          positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId ?? 0);
 +        }
        });
      });
    }
-@@ -1161,7 +1244,8 @@ export class AppDialogsManager {
+@@ -1200,7 +1283,8 @@ export class AppDialogsManager {
      this.isFirstDialogsLoad = true;
      // the first folder's list - All's, or that of a folder put before it - is the one shown, at once: its tab is not
      // there to be picked yet, so the list goes on screen by itself, and the tab is marked once it comes
 -    const firstFolder = haveFilters ? getFolderTabsOrder(filtersArr)[0] : undefined;
 +    const folderTabs = haveFilters ? getFolderTabsOrder(filtersArr) : [];
 +    const firstFolder = folderTabs.find((filter) => !(hideAllTab.isEnabled() && filter.id === FOLDER_ID_ALL));
-     const startFolderId = this.startFolderId = this.filtersRendered[firstFolder?.id] ? firstFolder.id : FOLDER_ID_ALL;
+     const startFolderId = this.startFolderId = firstFolder && this.filtersRendered[firstFolder.id] ? firstFolder.id : FOLDER_ID_ALL;
      gate && this.xds[startFolderId].placeholderUntilShown(gate.shown, () => this.listGate === gate);
      this.filterIdBeforeStart = this.filterId;
-@@ -1184,11 +1268,11 @@ export class AppDialogsManager {
+@@ -1223,11 +1307,11 @@ export class AppDialogsManager {
  
      // the tabs are there now: the first is picked, as it was before the list came first. The one whose list is shown is
      // only marked as the open one: its list is on screen already, so the slider, to mark it, is told of no list on screen
@@ -1533,22 +1558,22 @@ index b192179..d1689cd 100644
 +    const {selectedFolderId, visibleFolderItems, getFolderIndex} = useFolders();
      const openedFolderId = this.filtersRendered[startFolderId] ? startFolderId : FOLDER_ID_ALL;
      this.startFolderId = undefined;
-     if(foldersUnknown) {
+     if(foldersUnknown && gate) {
 -      gate.folderId = untrack(() => folderItems[0]?.id) ?? FOLDER_ID_ALL;
 +      gate.folderId = untrack(() => visibleFolderItems()[0]?.id) ?? FOLDER_ID_ALL;
        if(this.filterId === gate.folderId) {
          this.liftListGate(gate);
        }
-@@ -1202,7 +1286,7 @@ export class AppDialogsManager {
+@@ -1241,7 +1325,7 @@ export class AppDialogsManager {
        // none, opens it as well: `pickFolder`). Nothing to slide from: the list shown is gone
        const allIndex = untrack(() => getFolderIndex(FOLDER_ID_ALL));
-       this.foldersSlider.setFrom(undefined);
+       this.foldersSlider.setFrom(undefined!);
 -      this.pickForStart(start, allIndex === -1 ? untrack(() => folderItems.length) : allIndex);
 +      this.pickForStart(start, allIndex === -1 ? untrack(() => visibleFolderItems().length) : allIndex);
      }
  
      managers.filtersStorage.syncDialogFilters();
-@@ -1212,6 +1296,8 @@ export class AppDialogsManager {
+@@ -1251,6 +1335,8 @@ export class AppDialogsManager {
        return;
      }
  
@@ -1557,7 +1582,7 @@ index b192179..d1689cd 100644
      managers.appNotificationsManager.getNotifyPeerTypeSettings();
  
      managers.appMessagesManager.fillConversations();
-@@ -1321,6 +1407,7 @@ export class AppDialogsManager {
+@@ -1358,6 +1444,7 @@ export class AppDialogsManager {
        });
      }
  
@@ -1566,29 +1591,29 @@ index b192179..d1689cd 100644
    };
  
 diff --git a/src/lib/appImManager.ts b/src/lib/appImManager.ts
-index d25cbcf..5656ffd 100644
+index d9661e5..edee419 100644
 --- a/src/lib/appImManager.ts
 +++ b/src/lib/appImManager.ts
-@@ -191,6 +191,8 @@ import showDatePickerPopup from '@components/popups/datePicker';
+@@ -205,6 +205,8 @@ import {getServerTime, getServerTimeOffset} from '@stores/serverTime';
  import noop from '@helpers/noop';
  import {getDialogElementChat} from '@components/dialogElement';
  import {registerHotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 +import PasscodeLockScreenController from '@components/passcodeLock/passcodeLockScreenController';
 +import {ensureCanOpenHiddenChat, onPeerChanged as onHiddenChatPeerChanged} from '@lib/vault/hiddenChatsApp';
+ import {hotPiece, hotReload} from '@helpers/hotModule';
+ import PopupElement from '@components/popups/indexTsx';
  
- export type ChatSavedPosition = {
-   /** Present only when the user left the chat scrolled away from the bottom. Always paired (`mids` ↔ `top`), checked via `savedPosition?.mids` at consumers. */
-@@ -771,7 +773,8 @@ export class AppImManager extends EventListenerBase<{
-         const isForum = await managers.appPeersManager.isForum(options.message.peerId);
-         const threadId = getMessageThreadId(options.message, {isForum});
+@@ -805,7 +807,8 @@ export class AppImManager extends EventListenerBase<{
+         const isInSight = !options.peerReaction && !this.chat.threadId && this.isChatColumnShown() && isOwnScheduledMessage(options.message, rootScope.myId);
+         const threadId = isInSight ? undefined : getMessageThreadId(options.message, {isForum});
  
 -        if(isNotificationOfOpenChat(
 +        // a locked client shows every notification: the chat that was open is going away, or gone, behind the lock screen
 +        if(!PasscodeLockScreenController.getIsLocked() && isNotificationOfOpenChat(
-           {accountNumber, peerId: options.message.peerId, threadId},
+           {accountNumber, peerId, threadId},
            {accountNumber: getCurrentAccount(), peerId: this.chat.peerId, threadId: this.chat.threadId, idle: idleController.isIdle}
          )) {
-@@ -788,6 +791,7 @@ export class AppImManager extends EventListenerBase<{
+@@ -822,6 +825,7 @@ export class AppImManager extends EventListenerBase<{
        }
  
        this.lastOpenedPeerId = peerId;
@@ -1596,9 +1621,9 @@ index d25cbcf..5656ffd 100644
      });
  
      this.addEventListener('peer_changed', async({peerId}) => {
-@@ -3703,6 +3707,14 @@ export class AppImManager extends EventListenerBase<{
- 
-     const {peerId} = options;
+@@ -4089,6 +4093,14 @@ export class AppImManager extends EventListenerBase<{
+       options.newsVisit = undefined;
+     }
  
 +    if(peerId && !await ensureCanOpenHiddenChat(peerId)) {
 +      if(this.chat?.peerId === peerId) {
@@ -1611,7 +1636,7 @@ index d25cbcf..5656ffd 100644
      if(peerId && options.stack) {
        const peer = apiManagerProxy.getPeer(peerId);
        const isMin = peer && (peer as User.user).pFlags.min;
-@@ -3851,6 +3863,11 @@ export class AppImManager extends EventListenerBase<{
+@@ -4246,6 +4258,11 @@ export class AppImManager extends EventListenerBase<{
        options.type ??= ChatType.Chat;
      }
  
@@ -1624,10 +1649,10 @@ index d25cbcf..5656ffd 100644
      if(existingIndex !== -1) {
        this.spliceChats(existingIndex + 1);
 diff --git a/src/lib/appManagers/appMessagesManager.ts b/src/lib/appManagers/appMessagesManager.ts
-index 4b1b3d7..85701c3 100644
+index c609e9a..3733e18 100644
 --- a/src/lib/appManagers/appMessagesManager.ts
 +++ b/src/lib/appManagers/appMessagesManager.ts
-@@ -14475,6 +14475,16 @@ export class AppMessagesManager extends AppManager {
+@@ -15074,6 +15074,16 @@ export class AppMessagesManager extends AppManager {
            this.log('requestHistory result:', peerId, copy(historyResult), offsetId, limit, addOffset);
          }
  
@@ -1645,7 +1670,7 @@ index 4b1b3d7..85701c3 100644
  
          this.saveApiResult(historyResult);
 diff --git a/src/lib/appManagers/appUsersManager.ts b/src/lib/appManagers/appUsersManager.ts
-index 35fb811..215f827 100644
+index 1af0232..415a583 100644
 --- a/src/lib/appManagers/appUsersManager.ts
 +++ b/src/lib/appManagers/appUsersManager.ts
 @@ -266,6 +266,10 @@ export class AppUsersManager extends AppManager {
@@ -1670,7 +1695,7 @@ index 35fb811..215f827 100644
    public pushRecentlyClosedChat(peerId: PeerId) {
      return this.pushRecentPeer(peerId, RECENTLY_CLOSED_LIST);
    }
-@@ -590,7 +598,7 @@ export class AppUsersManager extends AppManager {
+@@ -596,7 +604,7 @@ export class AppUsersManager extends AppManager {
      limit?: number
    ) {
      return this.getContacts(query, includeSaved, sortBy).then((userIds) => {
@@ -1679,7 +1704,7 @@ index 35fb811..215f827 100644
        if(limit) {
          return peerIds.slice(0, limit);
        }
-@@ -1259,6 +1267,10 @@ export class AppUsersManager extends AppManager {
+@@ -1269,6 +1277,10 @@ export class AppUsersManager extends AppManager {
  
    /** Told to wait, it asks nothing until the wait is over and serves the list it had meanwhile, or none: no caller may hang on it, not even for a short wait */
    public getTopPeers(type: TopPeerType): Promise<MyTopPeer[]> {
@@ -1690,7 +1715,7 @@ index 35fb811..215f827 100644
      const promise = this.getTopPeersPromises[type];
      const listTime = this.topPeersListTimes[type];
      if(promise && (listTime === undefined || isTopPeerListFresh(listTime))) return promise;
-@@ -1459,10 +1471,11 @@ export class AppUsersManager extends AppManager {
+@@ -1470,10 +1482,11 @@ export class AppUsersManager extends AppManager {
        this.saveApiUsers(peers.users);
        this.appChatsManager.saveApiChats(peers.chats);
  
@@ -1705,7 +1730,7 @@ index 35fb811..215f827 100644
  
        return out;
 diff --git a/src/lib/appManagers/networkerFactory.ts b/src/lib/appManagers/networkerFactory.ts
-index 4967b90..01f7793 100644
+index 35f533b..e53713b 100644
 --- a/src/lib/appManagers/networkerFactory.ts
 +++ b/src/lib/appManagers/networkerFactory.ts
 @@ -53,7 +53,7 @@ export class NetworkerFactory extends AppManager {
@@ -1718,7 +1743,7 @@ index 4967b90..01f7793 100644
          langPack: App.langPack,
          langCode: this.language
 diff --git a/src/lib/appManagers/utils/useLockScreenShortcut.ts b/src/lib/appManagers/utils/useLockScreenShortcut.ts
-index 43b34f4..4066d78 100644
+index 9710b6c..8a1aab4 100644
 --- a/src/lib/appManagers/utils/useLockScreenShortcut.ts
 +++ b/src/lib/appManagers/utils/useLockScreenShortcut.ts
 @@ -4,7 +4,6 @@ import {joinDeepPath} from '@helpers/object/setDeepProperty';
@@ -1729,7 +1754,7 @@ index 43b34f4..4066d78 100644
  import rootScope from '@lib/rootScope';
  import {createEffect, createResource, createRoot, createSignal, onCleanup} from 'solid-js';
  import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
-@@ -68,9 +67,8 @@ const _useLockScreenShortcut = () => {
+@@ -69,9 +68,8 @@ const _useLockScreenShortcut = () => {
  
        event.preventDefault();
  
@@ -1741,7 +1766,7 @@ index 43b34f4..4066d78 100644
      }, false);
  
 diff --git a/src/lib/langPack.ts b/src/lib/langPack.ts
-index a4251fa..9604111 100644
+index 13c951a..114b427 100644
 --- a/src/lib/langPack.ts
 +++ b/src/lib/langPack.ts
 @@ -1,4 +1,5 @@
@@ -1749,8 +1774,8 @@ index a4251fa..9604111 100644
 +import {applyTranslations} from '@lib/vault/lang';
  import type langSign from '@/langSign';
  import langPackLocalVersion from '@/langPackLocalVersion';
- import type {State} from '@config/state';
-@@ -160,6 +161,27 @@ namespace I18n {
+ import type {StateSettings} from '@config/state';
+@@ -239,6 +240,27 @@ namespace I18n {
        if(!langPack) {
          langPack = await loadLocalLangPack();
          langPack = await saveLangPack(langPack, false);
@@ -1778,37 +1803,37 @@ index a4251fa..9604111 100644
        }
  
        setLangCode(langPack.lang_code);
-@@ -277,6 +299,7 @@ namespace I18n {
-       if(!TEST_LOCAL) pushLocal();
-       strings = strings.concat(...[langPack1.strings, langPack2.strings].filter(Boolean));
-       if(TEST_LOCAL) pushLocal();
-+      applyTranslations(strings, langCode);
- 
-       langPack1.strings = strings;
+@@ -350,6 +372,7 @@ namespace I18n {
+       const local = localFallbacks(modules);
+       const translated = langPack1.strings.concat(langPack2?.strings || []);
+       langPack1.strings = TEST_LOCAL ? translated.concat(local) : local.concat(translated);
++      applyTranslations(langPack1.strings, langCode);
        langPack1.countries = countries;
+       langPack1.localVersion = localVersion;
+       if(language) langPack1.rtl = !!language.pFlags.rtl;
 diff --git a/src/lib/mainWorker/index.worker.ts b/src/lib/mainWorker/index.worker.ts
-index a0bfd51..034d96c 100644
+index c38b404..d8862d4 100644
 --- a/src/lib/mainWorker/index.worker.ts
 +++ b/src/lib/mainWorker/index.worker.ts
-@@ -439,10 +439,10 @@ function whileChangingPasscode(change: () => Promise<void>) {
+@@ -448,10 +448,10 @@ function whileChangingPasscode(change: () => Promise<void>) {
  }
  
  const autoLockControls = useAutoLock({
 +  // The worker stays up and keeps its key: a locked client still has to receive messages to show masked notifications. Closing it (and restarting every tab) would leave nothing running while locked
    onLock: () => {
--    mainBroadcastChannel.emitVoid('reload');
+-    announceLock(mainBroadcastChannel, self.name);
 -    // BroadcastChannel skips the sender, so close this worker directly as well.
--    closeForReload();
+-    closeForLock();
 +    autoLockControls.setIsLocked(true);
 +    port.invokeVoid('toggleLock', true);
    },
    getPort: () => port
  });
 diff --git a/src/lib/passcode/actions.ts b/src/lib/passcode/actions.ts
-index 4c38ce9..9edc80d 100644
+index cdfc031..ee64be3 100644
 --- a/src/lib/passcode/actions.ts
 +++ b/src/lib/passcode/actions.ts
-@@ -11,6 +11,7 @@ import DeferredIsUsingPasscode from '@lib/passcode/deferredIsUsingPasscode';
+@@ -13,6 +13,7 @@ import DeferredIsUsingPasscode from '@lib/passcode/deferredIsUsingPasscode';
  import EncryptionKeyStore, {exportEncryptionKey, type EncryptionKeyBytes} from '@lib/passcode/keyStore';
  import {createEncryptionArtifactsForPasscode, deriveEncryptionKey, hashPasscode} from '@lib/passcode/utils';
  import {isWalletReleased} from '@lib/wallet/release';
@@ -1816,7 +1841,7 @@ index 4c38ce9..9edc80d 100644
  import {whileTurningPasscodeOn} from '@lib/bootSnapshot/lock';
  import {rewrapWalletStorageKey, sealWalletStorage, unsealWalletStorageKey} from '@lib/wallet/vault';
  
-@@ -81,6 +82,7 @@ export function usePasscodeActions() {
+@@ -87,6 +88,7 @@ export function usePasscodeActions() {
      // The session storage should first get encrypted in the mtproto worker, then we can use start using the encrypted proxy here
      DeferredIsUsingPasscode.resolveDeferred(true);
      EncryptionKeyStore.save(encryptionKey);
@@ -1824,7 +1849,7 @@ index 4c38ce9..9edc80d 100644
  
      // the plain copy of the accounts' keys goes once the worker answers, never before, and not after a step below either, which may not finish and would leave it in localStorage (`AccountController.removeLegacyCopyBehindPasscode`)
      await AccountController.updateStorageForLegacy(null);
-@@ -125,6 +127,7 @@ export function usePasscodeActions() {
+@@ -131,6 +133,7 @@ export function usePasscodeActions() {
      await apiManagerProxy.tellServiceWorker('toggleUsingPasscode', {type: 'full', isUsingPasscode: false});
  
      EncryptionKeyStore.save(null);
@@ -1832,7 +1857,7 @@ index 4c38ce9..9edc80d 100644
      DeferredIsUsingPasscode.resolveDeferred(false);
      rootScope.dispatchEvent('toggle_using_passcode', false);
  
-@@ -152,6 +155,7 @@ export function usePasscodeActions() {
+@@ -158,6 +161,7 @@ export function usePasscodeActions() {
        await apiManagerProxy.tellServiceWorker('saveEncryptionKey', encryptionKey);
  
        EncryptionKeyStore.save(encryptionKey);
@@ -1840,33 +1865,19 @@ index 4c38ce9..9edc80d 100644
  
        await enableCacheStorages();
        await commonStateStorage.set({
-@@ -174,6 +178,7 @@ export function usePasscodeActions() {
-     passcode = '';
- 
+@@ -192,6 +196,7 @@ export function usePasscodeActions() {
+     const exportedKey = await exportEncryptionKey(encryptionKey);
+     checkLock();
      EncryptionKeyStore.save(encryptionKey);
 +    void rememberPasscodeKey(encryptionKey);
-     await apiManagerProxy.invoke('saveEncryptionKey', await exportEncryptionKey(encryptionKey));
+     await apiManagerProxy.invoke('saveEncryptionKey', exportedKey);
      // Make sure we resolve the DeferredIsUsingPasscode as there is no storage available in SW to get the value
      await apiManagerProxy.tellServiceWorker('toggleUsingPasscode', {type: 'full', isUsingPasscode: true, encryptionKey});
-diff --git a/src/lib/serviceWorker/push.ts b/src/lib/serviceWorker/push.ts
-index d82fa1c..919a20c 100644
---- a/src/lib/serviceWorker/push.ts
-+++ b/src/lib/serviceWorker/push.ts
-@@ -41,7 +41,8 @@ export type PushNotificationObject = {
-     msg_id: string,
-     story_id?: string,
-     peerId?: string,
--    silent?: string
-+    silent?: string,
-+    threadId?: string
-   },
-   sound?: string,
-   random_id: number,
 diff --git a/src/lib/settingsSearch/openers.ts b/src/lib/settingsSearch/openers.ts
-index f751eb1..e57ee96 100644
+index 233dcf1..a28024d 100644
 --- a/src/lib/settingsSearch/openers.ts
 +++ b/src/lib/settingsSearch/openers.ts
-@@ -47,6 +47,10 @@ export const WALLET_ENTRIES = new Set([
+@@ -51,6 +51,10 @@ export const WALLET_ENTRIES = new Set([
    'AppSettingsTab:WalletAttachMoney'
  ]);
  
@@ -1878,23 +1889,25 @@ index f751eb1..e57ee96 100644
  // Use the predicate from the row that opens each tab so search never offers a hidden settings section.
  const CONDITIONAL_SECTIONS: {[sectionId: string]: () => Promise<SectionCondition>} = {
 diff --git a/src/lib/settingsSearch/registry.ts b/src/lib/settingsSearch/registry.ts
-index 1c4ac8b..619a89e 100644
+index 27cf0ca..2c54cbd 100644
 --- a/src/lib/settingsSearch/registry.ts
 +++ b/src/lib/settingsSearch/registry.ts
-@@ -1,7 +1,8 @@
+@@ -1,9 +1,10 @@
  import {createRoot, createSignal} from 'solid-js';
+ import type {LangPackKey} from '@lib/langPack';
  import generated from './generated';
--import {A11Y_ONLY_ENTRIES, NON_NAVIGABLE_SECTIONS, WALLET_ENTRIES} from './openers';
-+import {A11Y_ONLY_ENTRIES, NON_NAVIGABLE_SECTIONS, PASSKEY_ENTRIES, WALLET_ENTRIES} from './openers';
+-import {A11Y_ONLY_ENTRIES, NON_NAVIGABLE_SECTIONS, SEND_BY_ENTER_ENTRY, SEND_SHORTCUT_ENTRY, WALLET_ENTRIES} from './openers';
++import {A11Y_ONLY_ENTRIES, NON_NAVIGABLE_SECTIONS, SEND_BY_ENTER_ENTRY, SEND_SHORTCUT_ENTRY, PASSKEY_ENTRIES, WALLET_ENTRIES} from './openers';
  import Modes from '@config/modes';
+ import {IS_MOBILE} from '@environment/userAgent';
 +import IS_WEB_AUTHN_SUPPORTED from '@environment/webAuthn';
+ import {HAS_SEND_BY_ENTER} from '@helpers/dom/isSendShortcutPressed';
  import {isWalletReleased} from '@lib/wallet/release';
  import type {
-   GeneratedSettingsEntry,
-@@ -39,7 +40,8 @@ const load = (data: GeneratedSettingsSearchData) => {
-   );
-   entries = data.entries.filter((entry) => sections.has(entry.sectionId) &&
+@@ -44,7 +45,8 @@ const load = (data: GeneratedSettingsSearchData) => {
      (Modes.a11y || !A11Y_ONLY_ENTRIES.has(entry.id)) &&
+     (HAS_SEND_BY_ENTER || entry.id !== SEND_BY_ENTER_ENTRY) &&
+     (!IS_MOBILE || entry.id !== SEND_SHORTCUT_ENTRY) &&
 -    (isWalletReleased() || !WALLET_ENTRIES.has(entry.id)));
 +    (isWalletReleased() || !WALLET_ENTRIES.has(entry.id)) &&
 +    (IS_WEB_AUTHN_SUPPORTED || !PASSKEY_ENTRIES.has(entry.id)));
@@ -1902,7 +1915,7 @@ index 1c4ac8b..619a89e 100644
  };
  
 diff --git a/src/lib/storages/dialogs.ts b/src/lib/storages/dialogs.ts
-index c3d98a2..32944e4 100644
+index 616a5b8..99aa5fe 100644
 --- a/src/lib/storages/dialogs.ts
 +++ b/src/lib/storages/dialogs.ts
 @@ -40,6 +40,7 @@ import callbackify from '@helpers/callbackify';
@@ -1913,7 +1926,7 @@ index c3d98a2..32944e4 100644
  import getDialogThreadId from '@appManagers/utils/dialogs/getDialogThreadId';
  import {isTempId} from '@appManagers/utils/messages/isTempId';
  import type {DialogsPaginationOffsets} from '@appManagers/utils/dialogs/getDialogsPaginationOffsets';
-@@ -663,11 +664,50 @@ export default class DialogsStorage extends AppManager {
+@@ -678,11 +679,50 @@ export default class DialogsStorage extends AppManager {
      });
    }
  
@@ -1964,7 +1977,7 @@ index c3d98a2..32944e4 100644
      if(excludeCollapsedCommunityPeers) {
        const excludedPeerIds = new Set(
          this.appCommunitiesManager.getCollapsedCommunityPeerIds(filterId)
-@@ -683,16 +723,16 @@ export default class DialogsStorage extends AppManager {
+@@ -698,16 +738,16 @@ export default class DialogsStorage extends AppManager {
          return count;
        };
        return {
@@ -1987,8 +2000,8 @@ index c3d98a2..32944e4 100644
      };
    }
  
-@@ -701,6 +741,11 @@ export default class DialogsStorage extends AppManager {
-     return [].concat(...arrays) as Dialog[];
+@@ -716,6 +756,11 @@ export default class DialogsStorage extends AppManager {
+     return ([] as AnyDialog[]).concat(...arrays) as Dialog[];
    }
  
 +  // For what the person sees; the worker's own folder bookkeeping needs every dialog.
@@ -1999,18 +2012,17 @@ index c3d98a2..32944e4 100644
    private setDialogIndexInFilter(
      dialog: AnyDialog,
      indexKey: ReturnType<typeof getDialogIndexKey>,
-@@ -1032,9 +1077,7 @@ export default class DialogsStorage extends AppManager {
+@@ -1064,8 +1109,7 @@ export default class DialogsStorage extends AppManager {
  
      folder.dispatchUnreadTimeout ??= ctx.setTimeout(() => {
        folder.dispatchUnreadTimeout = undefined;
--      const _folder = {...folder};
--      delete _folder.dialogs;
+-      const {dialogs: _dialogs, dispatchUnreadTimeout: _timeout, ..._folder} = folder;
 -      this.rootScope.dispatchEvent('folder_unread', _folder);
 +      this.rootScope.dispatchEvent('folder_unread', this.getFolderUnreadPayload(folder));
  
        if(isTopic) {
          this.processChangedUnreadOrUnmuted(peerId);
-@@ -1857,7 +1900,27 @@ export default class DialogsStorage extends AppManager {
+@@ -1925,7 +1969,27 @@ export default class DialogsStorage extends AppManager {
      return offset;
    }
  
@@ -2039,7 +2051,7 @@ index c3d98a2..32944e4 100644
      query?: string,
      offsetIndex?: number,
      limit?: number,
-@@ -2055,11 +2118,11 @@ export default class DialogsStorage extends AppManager {
+@@ -2144,11 +2208,11 @@ export default class DialogsStorage extends AppManager {
        this.appMessagesManager.fillConversations()
      ]);
  
@@ -2053,7 +2065,7 @@ index c3d98a2..32944e4 100644
      });
  
      const offset = this.getOffsetByIndex(unreadDialogs, offsetIndex, this.getDialogIndexKeyByFilterId(filterId));
-@@ -2079,7 +2142,7 @@ export default class DialogsStorage extends AppManager {
+@@ -2168,7 +2232,7 @@ export default class DialogsStorage extends AppManager {
      const excludedPeerIds = excludeCollapsedCommunityPeers ?
        new Set(this.appCommunitiesManager.getCollapsedCommunityPeerIds(folderId)) :
        undefined;
@@ -2063,10 +2075,10 @@ index c3d98a2..32944e4 100644
      });
      for(const peerId of peerIds) {
 diff --git a/src/lib/uiNotificationsManager.ts b/src/lib/uiNotificationsManager.ts
-index 725b927..17958e4 100644
+index fc9bf2a..7837fd1 100644
 --- a/src/lib/uiNotificationsManager.ts
 +++ b/src/lib/uiNotificationsManager.ts
-@@ -40,6 +40,7 @@ import AudioAssetPlayer from '@helpers/audioAssetPlayer';
+@@ -41,6 +41,7 @@ import AudioAssetPlayer from '@helpers/audioAssetPlayer';
  import {createEffect, createRoot, on} from 'solid-js';
  import appNavigationController from '@components/appNavigationController';
  import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
@@ -2074,17 +2086,7 @@ index 725b927..17958e4 100644
  import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
  
  type MyNotification = Notification & {
-@@ -499,7 +500,8 @@ export class UiNotificationsManager {
-         isCancelled: buildingKey ? () => !this.buildingKeys.has(buildingKey) : undefined,
-         custom: {
-           msg_id: '' + message.mid,
--          peerId: '' + peerId
-+          peerId: '' + peerId,
-+          threadId: threadId ? '' + threadId : undefined
-         }
-       });
-     } finally {
-@@ -654,13 +656,24 @@ export class UiNotificationsManager {
+@@ -663,13 +664,24 @@ export class UiNotificationsManager {
      locKey?: string,
      isCancelled?: () => boolean
    }) {
@@ -2102,17 +2104,17 @@ index 725b927..17958e4 100644
      const hasMoreThanOneAccount = (await AccountController.getTotalAccounts()) > 1;
 -    if((hasMoreThanOneAccount && isOtherTabActive) || isDifferentAccount) {
 +    if(hiddenAction === 'show' && ((hasMoreThanOneAccount && isOtherTabActive) || isDifferentAccount)) {
-       notification.title += ' ➜ ' + wrapUserName(self ?? await account.managers.appUsersManager.getSelf());
+       notification.title = (notification.title || '') + ' ➜ ' + wrapUserName(self ?? await account.managers.appUsersManager.getSelf());
      }
  
-     notification.title = wrapPlainText(notification.title);
+     notification.title = wrapPlainText(notification.title || '');
 -    notification.tag = peerString;
 +    notification.tag = hiddenAction === 'mask' ? 'vault' : peerString;
      notification.silent = true;// message.pFlags.silent || false;
  
      if(!hideContent) {
 diff --git a/src/pages/bootstrapIm.ts b/src/pages/bootstrapIm.ts
-index 6a1467e..faed41a 100644
+index f540d34..f200225 100644
 --- a/src/pages/bootstrapIm.ts
 +++ b/src/pages/bootstrapIm.ts
 @@ -3,6 +3,10 @@ import loadFonts from '@helpers/dom/loadFonts';
@@ -2152,7 +2154,7 @@ index 6a1467e..faed41a 100644
    disposeAuthFlow?.(1000);
  }
 diff --git a/src/pages/cards/SignInCard.tsx b/src/pages/cards/SignInCard.tsx
-index ad63e56..de0ac35 100644
+index 3167d9e..473315b 100644
 --- a/src/pages/cards/SignInCard.tsx
 +++ b/src/pages/cards/SignInCard.tsx
 @@ -231,6 +231,7 @@ export default function SignInCard(_props: {spec: Spec}) {
@@ -2164,10 +2166,10 @@ index ad63e56..de0ac35 100644
        }
        inputWrapper={false}
 diff --git a/src/pages/cards/SignQRCard.tsx b/src/pages/cards/SignQRCard.tsx
-index 91359cc..de5a40e 100644
+index 108bc48..5d1da75 100644
 --- a/src/pages/cards/SignQRCard.tsx
 +++ b/src/pages/cards/SignQRCard.tsx
-@@ -242,6 +242,7 @@ export default function SignQRCard(_props: {spec: Spec}) {
+@@ -255,6 +255,7 @@ export default function SignQRCard(_props: {spec: Spec}) {
              {i18n('Login.QR.Title')}
            </h1>
            <MediaHeader.Subtitle class="secondary">{i18n('Login.QR.Subtitle')}</MediaHeader.Subtitle>
@@ -2176,10 +2178,10 @@ index 91359cc..de5a40e 100644
        }
      >
 diff --git a/src/scss/base.scss b/src/scss/base.scss
-index 6890977..6d99b24 100644
+index d917298..765c2ea 100644
 --- a/src/scss/base.scss
 +++ b/src/scss/base.scss
-@@ -1468,6 +1468,13 @@ hr {
+@@ -1487,6 +1487,13 @@ hr {
    }
  }
  
@@ -2194,10 +2196,10 @@ index 6890977..6d99b24 100644
  .premium-icon,
  .emoji-status {
 diff --git a/src/scss/partials/_chat.scss b/src/scss/partials/_chat.scss
-index 3f16141..a7c7248 100644
+index 2428786..ca0e05e 100644
 --- a/src/scss/partials/_chat.scss
 +++ b/src/scss/partials/_chat.scss
-@@ -560,12 +560,12 @@
+@@ -568,12 +568,12 @@
  	// #column-center spans the whole middle area and is inset by --page-chats-padding on its right, so the centring shift
  	// adds one more to sit the chat symmetrically between the left bar and the viewport edge (JS clamps --chat-width to the
  	// same space). --folders-sidebar-offset is folded into the left side.
@@ -2212,7 +2214,7 @@ index 3f16141..a7c7248 100644
  		body.is-right-column-shown:not(.right-column-floats) & {
  			transform: translateX(calc((var(--folders-sidebar-offset) + var(--left-column-width) - var(--right-column-width)) / 2 * var(--reflect)));
  			transition: transform var(--transition-standard-in);
-@@ -578,7 +578,7 @@
+@@ -586,7 +586,7 @@
  		transition: none !important;
  	}
  
@@ -2221,7 +2223,7 @@ index 3f16141..a7c7248 100644
  		@include animation-level-below(2) {
  			transition: none !important;
  		}
-@@ -595,18 +595,6 @@
+@@ -603,18 +603,6 @@
  			opacity: 0;
  		}
  	}
@@ -2240,7 +2242,7 @@ index 3f16141..a7c7248 100644
  }
  
  .chats-container {
-@@ -1294,7 +1282,7 @@ $bubbles-keyboard-fade: string.unquote("(var(--bubbles-scrollable-fade-bottom) -
+@@ -1310,7 +1298,7 @@ $bubbles-keyboard-fade: string.unquote("(var(--bubbles-scrollable-fade-bottom) -
  	transition: transform var(--transition-standard-out);
  
    #column-center & {
@@ -2250,10 +2252,10 @@ index 3f16141..a7c7248 100644
  
        body.is-right-column-shown:not(.right-column-floats) & {
 diff --git a/src/scss/partials/_chatTopbar.scss b/src/scss/partials/_chatTopbar.scss
-index 767c9bc..d35921a 100644
+index aa21bd8..bcb68e7 100644
 --- a/src/scss/partials/_chatTopbar.scss
 +++ b/src/scss/partials/_chatTopbar.scss
-@@ -76,21 +76,6 @@ body.is-pinned-audio-shown, body.is-calling.forwards {
+@@ -82,21 +82,6 @@ body.is-pinned-audio-shown, body.is-calling.forwards {
  		}
  	}
  
@@ -2276,10 +2278,10 @@ index 767c9bc..d35921a 100644
      --topbar-close-active-size: 2.5rem;
      --topbar-avatar-active-size: 2.625rem;
 diff --git a/src/scss/partials/_leftSidebar.scss b/src/scss/partials/_leftSidebar.scss
-index 60b88d9..5cf5ab3 100644
+index 5ac5e6d..06d3995 100644
 --- a/src/scss/partials/_leftSidebar.scss
 +++ b/src/scss/partials/_leftSidebar.scss
-@@ -271,16 +271,6 @@
+@@ -314,16 +314,6 @@
      top: 0;
      bottom: 0;
      inset-inline-start: 0;
@@ -2296,16 +2298,16 @@ index 60b88d9..5cf5ab3 100644
    }
  
    @include respond-to(until-floating-left-sidebar) {
-@@ -541,7 +531,7 @@
+@@ -585,7 +575,7 @@
  
-   // a `:has()` down a chain of children: `html:has(#column-left…)` searched the whole document on every restyle, and it is
-   // on every node inserted anywhere, ~0.6 ms each, 28 ms a chat opened
+   // By a class: with a `:has()` on an ancestor this high, a node put in or taken out anywhere restyles what every `:has()` rule
+   // of the page selects (see rootHasSelector.test.ts)
 -  @include respond-to(no-floating-left-sidebar) {
 +  @include respond-to(not-handhelds) {
-     body:has(> #page-chats > #main-columns > #column-left.is-collapsed.has-open-tabs) &:not(.force-hide) {
+     &.is-visible {
        opacity: 1;
        pointer-events: initial;
-@@ -1463,3 +1453,103 @@
+@@ -1510,3 +1500,103 @@
  #chats-archived-container {
    background-color: var(--surface-color);
  }
@@ -2410,7 +2412,7 @@ index 60b88d9..5cf5ab3 100644
 +  }
 +}
 diff --git a/src/scss/variables.scss b/src/scss/variables.scss
-index 6d6b84e..c10cb58 100644
+index f06830e..1317811 100644
 --- a/src/scss/variables.scss
 +++ b/src/scss/variables.scss
 @@ -10,10 +10,8 @@ $large-screen: 1680px;
@@ -2421,7 +2423,7 @@ index 6d6b84e..c10cb58 100644
 -// shift it past the list and the gap.
 +// The centre column extends under the chat list: centre it in the remaining space.
  $column-center-docked-shift: calc((var(--folders-sidebar-offset) + var(--left-column-width) + var(--page-chats-padding)) / 2);
--$column-center-floating-shift: calc(var(--left-column-visual-width) + var(--page-chats-padding));
+-$column-center-floating-shift: calc(var(--default-column-width) + var(--page-chats-padding));
  // Keep in sync with DEFAULT_COLUMN_WIDTH in helpers/updateColumnWidths.ts.
  $default-column-width: 360px;
  $max-sidebar-width: 480px;
@@ -2451,7 +2453,7 @@ index 7c6ab6e..56a13d5 100644
  
    const shown = createMemo(() => !!appState.filtersTagsEnabled && premium());
 diff --git a/src/stores/folders.ts b/src/stores/folders.ts
-index d0bd502..8165c32 100644
+index e07762a..fd926f6 100644
 --- a/src/stores/folders.ts
 +++ b/src/stores/folders.ts
 @@ -6,6 +6,7 @@ import {FOLDER_ID_ALL, FOLDER_ID_ARCHIVE, REAL_FOLDERS} from '@appManagers/const
@@ -2478,8 +2480,8 @@ index d0bd502..8165c32 100644
 +  const getFolderIndex = (folderId: number) => visibleFolderItems().findIndex((item) => item.id === folderId);
    const selectedFolderIndex = createMemo(() => getFolderIndex(selectedFolderId()));
  
-   let setSelectedFolderId: (index: number, dontAnimate?: boolean) => any;
-@@ -79,7 +88,7 @@ const useFoldersStore = createRoot(() => {
+   type FolderClickHandler = (index: number, dontAnimate?: boolean) => any;
+@@ -80,7 +89,7 @@ const useFoldersStore = createRoot(() => {
    };
  
    function updateFolderItem(folderId: number, payload: Partial<StoredFolder>) {
@@ -2488,7 +2490,7 @@ index d0bd502..8165c32 100644
      if(idx === -1) {
        return;
      }
-@@ -142,7 +151,7 @@ const useFoldersStore = createRoot(() => {
+@@ -143,7 +152,7 @@ const useFoldersStore = createRoot(() => {
      forgetJoinedFolder(filterId);
  
      const items = [...folderItems];
@@ -2497,7 +2499,7 @@ index d0bd502..8165c32 100644
  
      if(existingItemIndex === -1) return;
  
-@@ -222,7 +231,7 @@ const useFoldersStore = createRoot(() => {
+@@ -223,7 +232,7 @@ const useFoldersStore = createRoot(() => {
        folderItems.forEach((item) => updateFolderNotifications(item.id));
      } else {
        changedWhileReading.forEach((folderId) => {
@@ -2506,7 +2508,7 @@ index d0bd502..8165c32 100644
        });
      }
    }
-@@ -296,6 +305,7 @@ const useFoldersStore = createRoot(() => {
+@@ -297,6 +306,7 @@ const useFoldersStore = createRoot(() => {
      setSelectedFolderId: _setSelectedFolderId,
      selectedFolderIndex,
      folderItems,
@@ -2514,49 +2516,60 @@ index d0bd502..8165c32 100644
      getFolderIndex,
      hydrateFilters,
      resetForAccountSwitch,
+diff --git a/src/tests/passcodeKeyHandedOver.test.tsx b/src/tests/passcodeKeyHandedOver.test.tsx
+index 3dba6e0..dc1e2f1 100644
+--- a/src/tests/passcodeKeyHandedOver.test.tsx
++++ b/src/tests/passcodeKeyHandedOver.test.tsx
+@@ -34,6 +34,7 @@ vi.mock('@components/appNavigationController', () => ({default: {overrideHash: (
+ vi.mock('@lib/solidjs/lockScreenHotReloadGuardProvider', () => ({default: (props: any) => props.children}));
+ vi.mock('@helpers/schedulers', () => ({doubleRaf: async(): Promise<void> => {}}));
+ vi.mock('@components/passcodeLock/passcodeLockScreen', () => ({default: (): any => null}));
++vi.mock('@helpers/idleController', () => ({default: {holdFocus: () => () => {}}}));
+ 
+ const OLD_KEY = 7;
+ const NEW_KEY = 9;
 diff --git a/src/tests/passcodeLockScreenController.test.tsx b/src/tests/passcodeLockScreenController.test.tsx
-index 4132ee2..35ad5e5 100644
+index 31b43b2..49f3a26 100644
 --- a/src/tests/passcodeLockScreenController.test.tsx
 +++ b/src/tests/passcodeLockScreenController.test.tsx
-@@ -1,7 +1,13 @@
- const mocks = vi.hoisted(() => ({
-   overlay: undefined as HTMLElement,
+@@ -3,6 +3,12 @@ const mocks = vi.hoisted(() => ({
+   overlay: undefined as HTMLElement | undefined,
    screens: 0,
--  dispatchEventSingle: vi.fn()
-+  dispatchEventSingle: vi.fn(),
+   dispatchEventSingle: vi.fn(),
 +  setPeer: vi.fn(),
 +  holdFocus: vi.fn(),
 +  release: vi.fn(),
 +  recall: vi.fn(),
 +  remember: vi.fn(),
-+  isUsingPasscode: vi.fn()
- }));
- 
- vi.mock('@helpers/appWindow', () => ({
-@@ -9,7 +15,8 @@ vi.mock('@helpers/appWindow', () => ({
++  isUsingPasscode: vi.fn(),
+   apiManagerProxy: {
+     isLockedInPlace: vi.fn(() => false),
+     openAfterLock: vi.fn(async() => true),
+@@ -16,8 +22,8 @@ vi.mock('@helpers/appWindow', () => ({
  }));
  vi.mock('@components/appNavigationController', () => ({default: {overrideHash: () => {}}}));
  vi.mock('@config/debug', () => ({MOUNT_CLASS_TO: {}}));
--vi.mock('@lib/apiManagerProxy', () => ({default: {}}));
-+vi.mock('@lib/apiManagerProxy', () => ({default: {invoke: async() => false}}));
+-vi.mock('@lib/apiManagerProxy', () => ({default: mocks.apiManagerProxy}));
+-vi.mock('@lib/solidjs/hotReloadGuardProvider', () => ({hotReloadGuard: {openAfterLock: mocks.openApp}}));
++vi.mock('@lib/apiManagerProxy', () => ({default: {...mocks.apiManagerProxy, invoke: async() => false}}));
 +vi.mock('@lib/passcode/deferredIsUsingPasscode', () => ({default: {isUsingPasscode: mocks.isUsingPasscode}}));
  vi.mock('@lib/sessionStorage', () => ({default: {}}));
  vi.mock('@lib/passcode/keyHandoff', () => ({takeEncryptionKeyHandoff: (): any => undefined}));
  vi.mock('@lib/passcode/keyStore', () => ({default: {}, importEncryptionKey: async(): Promise<any> => undefined}));
-@@ -18,6 +25,11 @@ vi.mock('@lib/solidjs/lockScreenHotReloadGuardProvider', () => ({
+@@ -26,6 +32,11 @@ vi.mock('@lib/solidjs/lockScreenHotReloadGuardProvider', () => ({
  }));
  vi.mock('@helpers/schedulers', () => ({doubleRaf: async(): Promise<void> => {}}));
  vi.mock('@components/passcodeLock/passcodeLockScreen', () => ({default: (): any => ++mocks.screens && null}));
 +vi.mock('@lib/solidjs/hotReloadGuardProvider', () => ({
-+  hotReloadGuard: {appImManager: {setPeer: mocks.setPeer}}
++  hotReloadGuard: {appImManager: {setPeer: mocks.setPeer}, openAfterLock: mocks.openApp}
 +}));
 +vi.mock('@helpers/idleController', () => ({default: {holdFocus: mocks.holdFocus}}));
 +vi.mock('@lib/vault/passcodeKeyApp', () => ({recallPasscodeKey: mocks.recall, rememberPasscodeKey: mocks.remember}));
  vi.mock('@lib/rootScope', () => ({default: {dispatchEventSingle: mocks.dispatchEventSingle}}));
  
  import PasscodeLockScreenController from '@components/passcodeLock/passcodeLockScreenController';
-@@ -32,4 +44,40 @@ describe('PasscodeLockScreenController.lock', () => {
-     expect(mocks.overlay.querySelectorAll('.passcode-lock-screen').length).toBe(1);
+@@ -44,10 +55,48 @@ describe('PasscodeLockScreenController.lock', () => {
+     expect(screens()).toBe(1);
      expect(mocks.dispatchEventSingle.mock.calls).toEqual([['app_locked']]);
    });
 +
@@ -2596,11 +2609,19 @@ index 4132ee2..35ad5e5 100644
 +    expect(isLockedCallback).not.toHaveBeenCalled();
 +  });
  });
+ 
+ describe('PasscodeLockScreenController.unlock, of a tab locked where it is', () => {
+   beforeEach(async() => {
++    // the screens the tests above left mounted are not this describe's
++    mocks.overlay?.replaceChildren();
+     vi.useFakeTimers();
+     vi.clearAllMocks();
+     mocks.apiManagerProxy.isLockedInPlace.mockReturnValue(true);
 diff --git a/vite.config.ts b/vite.config.ts
-index 8013525..5a013b0 100644
+index f0bab5d..149aeb5 100644
 --- a/vite.config.ts
 +++ b/vite.config.ts
-@@ -402,6 +402,11 @@ function __waitForPreloadedCss(link, dep) {
+@@ -593,6 +593,11 @@ function buildTestProjects() {
  // past this many chunks, a lazy import's preload links cost more than they save (see build.modulePreload)
  const MODULE_PRELOAD_LIMIT = 100;
  
@@ -2610,9 +2631,9 @@ index 8013525..5a013b0 100644
 +const teleVersion: string = existsSync(tauriConfPath) ? JSON.parse(readFileSync(tauriConfPath, 'utf8')).version : '';
 +
  export default defineConfig({
-   plugins: [
-     process.env.VITEST || process.env.TWEB_PREVIEW ? undefined : devChecks(rootDir),
-@@ -452,6 +457,9 @@ export default defineConfig({
+   plugins: (isVITEST ? [
+     ...createVitestPlugins(),
+@@ -633,6 +638,9 @@ export default defineConfig({
    },
    server: serverOptions,
    base: '',

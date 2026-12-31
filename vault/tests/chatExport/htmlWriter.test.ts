@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {HtmlRenderer, escapeHtml, formatDay, formatSize, formatTime, renderText, safeUrl} from '@lib/chatExport/htmlWriter';
 import type {ExportMessage} from '@lib/chatExport/exportModel';
 

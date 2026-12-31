@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {createMediaNamer, sanitizeFileName} from '@lib/chatExport/mediaNames';
 
 describe('sanitizeFileName', () => {

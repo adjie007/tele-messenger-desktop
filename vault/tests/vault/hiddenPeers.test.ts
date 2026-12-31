@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {pageWithoutHidden, subtractHidden} from '@lib/vault/hiddenPeers';
 
 type Dialog = {peerId: number, index: number};

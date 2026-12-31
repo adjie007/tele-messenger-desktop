@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {FOLDER_ICONS, folderIconKey, resolveFolderIcon} from '@lib/vault/folderIcons';
 import {FOLDER_ICON_PATHS} from '@lib/vault/folderIconPaths';
 import type {MyDialogFilter} from '@lib/storages/filters';

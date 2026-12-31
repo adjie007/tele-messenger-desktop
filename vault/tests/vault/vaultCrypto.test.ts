@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {constantTimeEqual, decryptJson, encryptJson, generateDataKey, hashPin, PIN_ITERATIONS, verifyPin} from '@lib/vault/vaultCrypto';
 
 describe('vaultCrypto', () => {

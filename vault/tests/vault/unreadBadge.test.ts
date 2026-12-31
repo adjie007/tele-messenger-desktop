@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {badgeLabel, createUnreadBadge, createUnreadCounter} from '@lib/vault/unreadBadge';
 
 function counter(counts: Record<number, number>, hidden: Record<number, string[] | Error> = {}, current = 1) {

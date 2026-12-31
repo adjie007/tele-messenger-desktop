@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {render} from 'solid-js/web';
 import {folderTabsMode} from '@lib/vault/folderTabsMode';
 import makeDialogFilter from '@/tests/helpers/dialogFilter';

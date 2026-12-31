@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type {MyDialogFilter} from '@lib/storages/filters';
 import makeDialogFilter from '@/tests/helpers/dialogFilter';
 import pause from '@helpers/schedulers/pause';

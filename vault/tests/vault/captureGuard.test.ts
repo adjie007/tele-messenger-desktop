@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {CaptureGuard} from '@lib/vault/captureGuard';
 
 function make(enabled = true) {

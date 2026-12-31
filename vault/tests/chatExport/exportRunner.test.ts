@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {unzipSync, strFromU8} from 'fflate';
 import {runExport, floodSeconds, type ExportProgress, type MediaJob, type Prepared, type RunnerDeps} from '@lib/chatExport/exportRunner';
 import {MemorySpool} from '@lib/chatExport/messageSpool';

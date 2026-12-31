@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {largestPhotoSize, mapEntities, mapMessage, type MapContext} from '@lib/chatExport/mapMessage';
 
 const ctx: MapContext = {

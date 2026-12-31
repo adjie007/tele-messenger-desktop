@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {NotifyGate} from '@lib/vault/notifyGate';
 
 function make(info: Record<number, {ids: string[], mode: 'silent' | 'masked' | 'normal'}>) {

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {createLocalStorageHideAllTabStore, HideAllTab, HideAllTabStore} from '@lib/vault/hideAllTab';
 
 function memoryStore(): HideAllTabStore & {values: Map<number, boolean>} {

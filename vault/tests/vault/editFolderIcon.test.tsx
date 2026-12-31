@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {render} from 'solid-js/web';
 import {getMiddleware} from '@helpers/middleware';
 import ListenerSetter from '@helpers/listenerSetter';
@@ -60,7 +61,8 @@ vi.mock('@lib/solidjs/hotReloadGuardProvider', () => ({
 }));
 vi.mock('@lib/langPack', async() => ({
   default: {format: (key: string) => key, isRTL: () => false, getIsRTL: () => false},
-  i18n: (await import('@/tests/helpers/domMocks')).textSpan
+  i18n: (await import('@/tests/helpers/domMocks')).textSpan,
+  _i18n: (element: HTMLElement, key: string) => element.textContent = key
 }));
 
 let EditFolder: typeof import('@components/sidebarLeft/tabs/editFolder')['default'];

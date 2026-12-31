@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {render} from 'solid-js/web';
 
 vi.mock('@lib/langPack', () => ({default: {format: (key: string) => key}}));

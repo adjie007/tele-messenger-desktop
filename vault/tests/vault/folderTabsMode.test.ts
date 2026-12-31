@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {FolderTabsModePreference} from '@lib/vault/folderTabsMode';
 
 function memory(initial: string | null = null) {
