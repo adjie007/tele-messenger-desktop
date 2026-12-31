@@ -61,7 +61,7 @@ export async function startChatExport(peerId: PeerId): Promise<void> {
           const history = await managers.appMessagesManager.getHistory({peerId, offsetId: cursor ?? 0, limit});
           const mids = history.history;
           const items = (await Promise.all(mids.map((mid) => managers.appMessagesManager.getMessageByPeer(peerId, mid)))).filter(Boolean) as (Message.message | Message.messageService)[];
-          return {items, cursor: mids.length ? Math.min(...mids) : undefined, done: !!history.isEnd?.top, total: history.count};
+          return {items, cursor: mids.length ? Math.min(...mids) : undefined, done: !!history.isEnd?.top, total: history.count ?? undefined};
         },
         prepare: (message) => mapMessage(message, {
           titleOf,

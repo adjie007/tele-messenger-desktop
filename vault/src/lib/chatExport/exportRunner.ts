@@ -127,7 +127,7 @@ export async function runExport<T>(deps: RunnerDeps<T>): Promise<ExportSummary> 
   };
 
   const writeMedia = async(message: ExportMessage, job: MediaJob) => {
-    const media = message.media;
+    const media = message.media!;
     const key = `${job.info.kind}:${job.info.id}`;
     if(written.has(key)) {
       media.path = written.get(key);

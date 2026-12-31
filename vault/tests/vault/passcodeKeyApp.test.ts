@@ -6,8 +6,8 @@ const store = new Map<string, string>();
 
 // DPAPI stand-in: reversible, and different from the key itself
 const fakeInvoke = async(cmd: string, args: {key?: number[], blob?: number[]}) => {
-  if(cmd === 'vault_wrap_key') return args.key.map((b) => b ^ 0x5a);
-  if(cmd === 'vault_unwrap_key') return args.blob.map((b) => b ^ 0x5a);
+  if(cmd === 'vault_wrap_key') return args.key!.map((b) => b ^ 0x5a);
+  if(cmd === 'vault_unwrap_key') return args.blob!.map((b) => b ^ 0x5a);
   throw new Error('unknown command ' + cmd);
 };
 
@@ -43,7 +43,7 @@ describe('passcodeKeyApp', () => {
     await rememberPasscodeKey(key);
     expect(store.size).toBe(1);
     expect([...store.values()][0]).not.toContain(btoa(String.fromCharCode(...raw)));
-    expect([...await recallPasscodeKey()]).toEqual([...raw]);
+    expect([...(await recallPasscodeKey())!]).toEqual([...raw]);
   });
 
   it('forgets the key when the passcode goes off', async() => {

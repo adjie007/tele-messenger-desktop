@@ -161,7 +161,7 @@ export class Vault {
     const loaded = await this.requireStore().load(account);
     if(loaded.status !== 'ok' || !loaded.record.pin || !{...DEFAULT_VAULT_SETTINGS, ...loaded.record.settings}.helloEnabled) return 'off';
     if(!await this.helloAvailable()) return 'off';
-    if(!await this.deps.hello.verify(message)) return 'denied';
+    if(!await this.deps.hello!.verify(message)) return 'denied';
     this.getLock(account, loaded.record.settings.autoLockMs).markUnlocked();
     return 'ok';
   }
@@ -170,7 +170,7 @@ export class Vault {
   async resetWithHello(account: number, message: string): Promise<HelloResult> {
     this.requireStore();
     if(!await this.helloAvailable()) return 'unavailable';
-    if(!await this.deps.hello.verify(message)) return 'denied';
+    if(!await this.deps.hello!.verify(message)) return 'denied';
     await this.clearAll(account);
     return 'ok';
   }

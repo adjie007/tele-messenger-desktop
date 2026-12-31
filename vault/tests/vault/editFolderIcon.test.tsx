@@ -10,11 +10,11 @@ import type {MyDialogFilter} from '@lib/storages/filters';
 
 const mocks = vi.hoisted(() => ({
   sent: undefined as any,
-  emoticon: undefined as string,
-  nameInput: undefined as {input: HTMLElement, value: string, onInput?: VoidFunction},
+  emoticon: undefined as string | undefined,
+  nameInput: undefined as {input: HTMLElement, value: string, onInput?: VoidFunction} | undefined,
   listeners: new Map<string, (...args: any[]) => any>(),
   tab: undefined as any,
-  collected: undefined as Promise<any>
+  collected: undefined as Promise<any> | undefined
 }));
 
 vi.mock('@lib/rootScope', () => ({
@@ -33,8 +33,8 @@ vi.mock('@lib/solidjs/hotReloadGuard', () => ({
 }));
 vi.mock('@lib/apiManagerProxy', () => ({default: {}}));
 vi.mock('@stores/appSettings', () => ({useAppSettings: () => [{tabsInSidebar: false}]}));
-vi.mock('@stores/folderTags', () => ({getFolderTagColor: (): number => undefined, useFolderTagsShown: () => () => false}));
-vi.mock('@components/folderTags/folderTagColorSection', () => ({default: (): null => null, getNewFolderTagColor: (): number => undefined}));
+vi.mock('@stores/folderTags', () => ({getFolderTagColor: (): number | undefined => undefined, useFolderTagsShown: () => () => false}));
+vi.mock('@components/folderTags/folderTagColorSection', () => ({default: (): null => null, getNewFolderTagColor: (): number | undefined => undefined}));
 vi.mock('@components/sidebarLeft/tabs/editFolderInput', () => ({
   default: class {
     constructor() {
@@ -46,7 +46,7 @@ vi.mock('@components/sidebarLeft/tabs/editFolderInput', () => ({
       }};
       element.controls = {inputField: mocks.nameInput};
       element.feedProps = (props: {onInput?: VoidFunction}) => {
-        if(props.onInput) mocks.nameInput.onInput = props.onInput;
+        if(props.onInput) mocks.nameInput!.onInput = props.onInput;
       };
       return element;
     }
@@ -107,12 +107,12 @@ async function openFolder() {
   document.body.append(container);
   return {
     container,
-    offersSave: () => !header.querySelector('.btn-confirm').classList.contains('hide'),
+    offersSave: () => !header.querySelector('.btn-confirm')!.classList.contains('hide'),
     rename: (title: string) => {
-      mocks.nameInput.input.textContent = title;
-      mocks.nameInput.onInput();
+      mocks.nameInput!.input.textContent = title;
+      mocks.nameInput!.onInput!();
     },
-    changedElsewhere: (fields: Partial<MyDialogFilter>) => mocks.listeners.get('filter_update')({...structuredClone(folder), ...fields})
+    changedElsewhere: (fields: Partial<MyDialogFilter>) => mocks.listeners.get('filter_update')!({...structuredClone(folder), ...fields})
   };
 }
 
@@ -133,8 +133,8 @@ beforeEach(() => {
 
 test('a picked icon offers Save and is sent with the folder', async() => {
   const {container, offersSave} = await openFolder();
-  icon(container, 'home').click();
-  expect(icon(container, 'home').getAttribute('aria-pressed')).toBe('true');
+  icon(container, 'home')!.click();
+  expect(icon(container, 'home')!.getAttribute('aria-pressed')).toBe('true');
   expect(offersSave()).toBe(true);
   save();
   await vi.waitFor(() => expect(mocks.sent?.emoticon).toBe('🏠'));
@@ -143,9 +143,9 @@ test('a picked icon offers Save and is sent with the folder', async() => {
 test('clearing the chosen icon sends the folder without one', async() => {
   mocks.emoticon = '💼';
   const {container, offersSave} = await openFolder();
-  expect(icon(container, 'work').getAttribute('aria-pressed')).toBe('true');
+  expect(icon(container, 'work')!.getAttribute('aria-pressed')).toBe('true');
   expect(offersSave()).toBe(false);
-  icon(container, 'work').click();
+  icon(container, 'work')!.click();
   expect(offersSave()).toBe(true);
   save();
   await vi.waitFor(() => expect(mocks.sent).toBeDefined());

@@ -21,10 +21,10 @@ vi.mock('@lib/langPack', () => ({
 vi.mock('@components/folderTitleTsx', () => ({default: (props: {title: {text: string}}) => props.title.text}));
 vi.mock('@components/sidebarLeft/foldersSidebarContent/folderAnimatedIcon', () => ({
   default: (props: {emoji?: string, docId?: string, class?: string, onFail?: () => void}) => {
-    if(props.docId === 'missing') queueMicrotask(() => props.onFail());
+    if(props.docId === 'missing') queueMicrotask(() => props.onFail!());
     const element = document.createElement('div');
-    element.className = props.class;
-    element.textContent = props.emoji;
+    element.className = props.class!;
+    element.textContent = props.emoji!;
     return element;
   }
 }));
@@ -73,7 +73,7 @@ describe('folder tabs with icons', () => {
   test('icon and name takes the title emoji as the icon', async() => {
     await mount();
     expect(tabs().map(name)).toEqual(['Rumah', 'Kerja']);
-    expect(tabs()[0].querySelector('.folder-tab-icon').textContent).toBe('🏠');
+    expect(tabs()[0].querySelector('.folder-tab-icon')!.textContent).toBe('🏠');
     expect(tabs()[1].querySelector('.folder-tab-icon path')).not.toBeNull();
     expect(tabs()[0].querySelector('.text-super .folder-tab-icon')).toBeNull();
     expect(host.querySelectorAll('.badge')).toHaveLength(2);
@@ -111,7 +111,7 @@ describe('folder tabs with icons', () => {
     for(const mode of ['icon', 'iconName', 'name'] as const) {
       folderTabsMode.set(mode);
       await mount();
-      expect(tabs()[0].querySelector('.menu-horizontal-div-item-span').textContent).toContain('🏠');
+      expect(tabs()[0].querySelector('.menu-horizontal-div-item-span')!.textContent).toContain('🏠');
       dispose();
     }
   });
@@ -136,7 +136,7 @@ describe('folder sidebar items with icons', () => {
   test('shows icon and name, one of them per mode', async() => {
     await mountItem(folder());
     expect(sidebarName()).toBe('Rumah');
-    expect(sidebarIcon().textContent).toBe('🏠');
+    expect(sidebarIcon()!.textContent).toBe('🏠');
 
     folderTabsMode.set('name');
     expect(sidebarName()).toBe('🏠 Rumah');
