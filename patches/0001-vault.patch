@@ -2779,6 +2779,37 @@ index 31b43b2..49f3a26 100644
      vi.useFakeTimers();
      vi.clearAllMocks();
      mocks.apiManagerProxy.isLockedInPlace.mockReturnValue(true);
+diff --git a/src/tests/serviceWorkerPushStorage.test.ts b/src/tests/serviceWorkerPushStorage.test.ts
+index 64f2c3e..5033103 100644
+--- a/src/tests/serviceWorkerPushStorage.test.ts
++++ b/src/tests/serviceWorkerPushStorage.test.ts
+@@ -90,7 +90,7 @@ describe('an encrypted push that starts the worker', () => {
+ 
+     expect(mocks.invoke).toHaveBeenCalledWith('decryptPush', {p: 'AAAAencrypted', keyIdBase64: 'AAAA'}, undefined, undefined, undefined, 1000);
+     expect(showNotification).toHaveBeenCalledTimes(1);
+-    expect(showNotification).toHaveBeenCalledWith('Telegram', expect.objectContaining({body: 'You have a new message'}));
++    expect(showNotification).toHaveBeenCalledWith('Tele Messenger', expect.objectContaining({body: 'You have a new message'}));
+   });
+ });
+ 
+@@ -106,7 +106,7 @@ describe('an encrypted push', () => {
+     await handled;
+ 
+     expect(mocks.invoke).toHaveBeenCalledWith('decryptPush', {p: 'CCCCencrypted', keyIdBase64: 'CCCC'}, undefined, undefined, undefined, 1000);
+-    expect(showNotification).toHaveBeenCalledWith('Telegram', expect.objectContaining({data: expect.objectContaining({accountNumber: 3})}));
++    expect(showNotification).toHaveBeenCalledWith('Tele Messenger', expect.objectContaining({data: expect.objectContaining({accountNumber: 3})}));
+   });
+ });
+ 
+@@ -148,7 +148,7 @@ describe('a push with tabs open', () => {
+     mocks.passcodeKnown = true;
+     const showNotification = await send(() => Promise.reject(new Error('no listener')));
+     mocks.passcodeKnown = undefined;
+-    expect(showNotification).toHaveBeenCalledWith('Telegram', expect.objectContaining({body: 'You have a new message'}));
++    expect(showNotification).toHaveBeenCalledWith('Tele Messenger', expect.objectContaining({body: 'You have a new message'}));
+   });
+ });
+ 
 diff --git a/vite.config.ts b/vite.config.ts
 index f0bab5d..149aeb5 100644
 --- a/vite.config.ts
