@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tweb = path.join(root, 'tweb');
 const repo = 'https://github.com/morethanwords/tweb.git';
-const commit = 'e37907d1a27e39f07743571e68fbf13aa803f7c7';
+const commit = '1ae8c3d000d58329e23e92a64edfe5a7ca48c83e';
 
 function run(args, cwd = tweb) {
   const result = spawnSync('git', args, {cwd, stdio: 'inherit'});

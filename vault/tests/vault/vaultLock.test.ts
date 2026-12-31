@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {hashPin, PinRecord} from '@lib/vault/vaultCrypto';
 import {isValidPin, LockPersistence, LockSnapshot, lockoutMsFor, VaultLock} from '@lib/vault/vaultLock';
 

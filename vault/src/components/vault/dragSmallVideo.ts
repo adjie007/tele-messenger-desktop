@@ -26,7 +26,7 @@ export default function attachSmallVideoDrag(
       return;
     }
 
-    const win = container.ownerDocument.defaultView;
+    const win = container.ownerDocument.defaultView!;
     const {clientX: startX, clientY: startY} = e;
 
     const onMove = (e: PointerEvent) => {

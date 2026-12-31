@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import IS_WEB_AUTHN_SUPPORTED from '@environment/webAuthn';
 import generated from '@lib/settingsSearch/generated';
 import {getEntries} from '@lib/settingsSearch/registry';

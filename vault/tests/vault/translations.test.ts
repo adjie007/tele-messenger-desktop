@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import lang from '@/lang';
 import langSign from '@/langSign';
 import {applyTranslations, TRANSLATIONS, translationCode} from '@lib/vault/lang';

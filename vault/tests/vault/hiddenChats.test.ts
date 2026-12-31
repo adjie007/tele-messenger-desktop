@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {HiddenChats} from '@lib/vault/hiddenChats';
 import {Vault} from '@lib/vault/vault';
 import {BlobStorage, KeyWrapper, VaultStore} from '@lib/vault/vaultStore';

@@ -4,7 +4,7 @@
 
 > **Notice:** Tele Messenger is an **unofficial** app. It is **not affiliated with, endorsed by, or supported by Telegram FZ-LLC**. "Telegram" is a trademark of its respective owner. The app uses the [Telegram API](https://core.telegram.org/api) with its own `api_id` and is subject to Telegram's [API Terms of Service](https://core.telegram.org/api/terms).
 
-Tele Messenger Desktop is a [Tauri](https://tauri.app) app around [Telegram Web K](https://github.com/morethanwords/tweb) (`morethanwords/tweb`, licensed under **GPL-3.0**), pinned at commit `e37907d`. The web client runs in WebView2. All source code, including the changes in this repository, is published here under the GPL-3.0 license.
+Tele Messenger Desktop is a [Tauri](https://tauri.app) app around [Telegram Web K](https://github.com/morethanwords/tweb) (`morethanwords/tweb`, licensed under **GPL-3.0**), pinned at commit `1ae8c3d`. The web client runs in WebView2. All source code, including the changes in this repository, is published here under the GPL-3.0 license.
 
 The Android sibling of this project is [Tele Messenger](https://github.com/adjie007/tele-messenger), a fork of Telegram X.
 

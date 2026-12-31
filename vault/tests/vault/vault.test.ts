@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {Vault} from '@lib/vault/vault';
 import {BlobStorage, KeyWrapper, VaultStore} from '@lib/vault/vaultStore';
 

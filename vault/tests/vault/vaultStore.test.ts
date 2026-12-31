@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {BlobStorage, DEFAULT_VAULT_SETTINGS, KeyWrapper, VaultRecord, VaultStore} from '@lib/vault/vaultStore';
 
 const reverse = (b: Uint8Array) => Uint8Array.from(b).reverse();

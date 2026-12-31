@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {recallPasscodeKey, rememberPasscodeKey} from '@lib/vault/passcodeKeyApp';
 

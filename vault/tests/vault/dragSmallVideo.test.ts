@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import attachSmallVideoDrag, {nearestCorner, VideoCorner} from '@components/vault/dragSmallVideo';
 
 const rect = (left: number, top: number, width: number, height: number) =>

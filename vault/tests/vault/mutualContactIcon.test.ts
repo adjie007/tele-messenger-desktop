@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {describe, expect, it, vi} from 'vitest';
 import generateTitleIcons from '@components/generateTitleIcons';
 import {User} from '@layer';
