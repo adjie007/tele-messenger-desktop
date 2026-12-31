@@ -86,7 +86,7 @@ export class VaultStore {
   save(account: number, record: VaultRecord) {
     const run = this.queue.then(async() => {
       const key = await this.getKey(true);
-      await this.storage.set(recordItem(account), toBase64(await encryptJson(key, record)));
+      await this.storage.set(recordItem(account), toBase64(await encryptJson(key!, record)));
     });
     this.queue = run.catch(() => {});
     return run;

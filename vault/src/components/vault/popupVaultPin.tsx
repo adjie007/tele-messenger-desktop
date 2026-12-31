@@ -49,7 +49,7 @@ function openVaultPinPopup(options: {mode: VaultPinMode}): Promise<boolean> {
     const current = mode === 'create' ? undefined : createPinField(mode === 'change' ? 'Vault.Pin.Current' : 'Vault.Pin.Enter');
     const next = mode === 'create' || mode === 'change' ? createPinField(mode === 'create' ? 'Vault.Pin.Create' : 'Vault.Pin.New') : undefined;
     const confirm = next && createPinField('Vault.Pin.Confirm');
-    const fields = [current, next, confirm].filter(Boolean);
+    const fields = [current, next, confirm].filter(Boolean) as PasswordInputField[];
 
     const clearAll = () => fields.forEach((f) => {f.value = '';});
 
@@ -70,28 +70,28 @@ function openVaultPinPopup(options: {mode: VaultPinMode}): Promise<boolean> {
           next.setError('Vault.Pin.Format');
           return false;
         }
-        if(next.value !== confirm.value) {
-          confirm.setError('Vault.Pin.Mismatch');
+        if(next.value !== confirm!.value) {
+          confirm!.setError('Vault.Pin.Mismatch');
           return false;
         }
       }
 
       let ok = false;
-      let failure: 'wrong' | 'locked-out' | 'invalid';
+      let failure: 'wrong' | 'locked-out' | 'invalid' | undefined;
       try {
         if(mode === 'create') {
-          await vault.setup(account, next.value);
+          await vault.setup(account, next!.value);
           ok = true;
         } else if(mode === 'enter') {
-          const result = await vault.unlock(account, current.value);
+          const result = await vault.unlock(account, current!.value);
           if(result === 'ok') ok = true;
           else failure = result;
         } else if(mode === 'change') {
-          const result = await vault.changePin(account, current.value, next.value);
+          const result = await vault.changePin(account, current!.value, next!.value);
           if(result === 'ok') ok = true;
           else failure = result;
         } else {
-          const result = await vault.reset(account, current.value);
+          const result = await vault.reset(account, current!.value);
           if(result === 'ok') ok = true;
           else failure = result;
         }
@@ -101,7 +101,7 @@ function openVaultPinPopup(options: {mode: VaultPinMode}): Promise<boolean> {
       }
 
       clearAll();
-      if(failure) await showResult(current ?? next, failure);
+      if(failure) await showResult((current ?? next)!, failure);
       if(!ok) return false;
       done.resolve(true);
     };

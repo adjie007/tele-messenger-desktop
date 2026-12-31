@@ -21,7 +21,7 @@ export async function pageWithoutHidden<D extends {peerId: number}, R extends Pa
   indexOf: (dialog: D) => number
 ): Promise<R> {
   let offset = offsetIndex;
-  let page: R;
+  let page!: R;
   for(let i = 0; i < MAX_PAGES; ++i) {
     page = await fetch(offset);
     if(!hidden.size) return page;

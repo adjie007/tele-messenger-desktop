@@ -20,7 +20,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, style: string, text?:
 export function describeProgress(p: ExportProgress) {
   const count = p.total ? I18n.format('ExportChat.CountOf', true, [p.messages, p.total]) : I18n.format('ExportChat.Count', true, [p.messages]);
   switch(p.phase) {
-    case 'waiting': return I18n.format('ExportChat.Waiting', true, [p.waitSeconds]);
+    case 'waiting': return I18n.format('ExportChat.Waiting', true, [p.waitSeconds ?? 0]);
     case 'media': return I18n.format('ExportChat.Downloading', true, [p.file?.replace(/^media\//, '') ?? '']);
     case 'writing': return I18n.format('ExportChat.Writing', true);
     case 'done': return I18n.format('ExportChat.Done', true);

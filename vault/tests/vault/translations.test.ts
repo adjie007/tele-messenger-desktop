@@ -32,7 +32,7 @@ describe('translations of the strings this app adds', () => {
     expect(translationCode('pt')).toBe('pt-br');
     expect(translationCode('en')).toBeUndefined();
     expect(translationCode('ja')).toBeUndefined();
-    expect(translationCode(undefined)).toBeUndefined();
+    expect(translationCode(undefined!)).toBeUndefined();
   });
 
   test('replaces the English stand-ins of a pack and adds the missing ones', () => {

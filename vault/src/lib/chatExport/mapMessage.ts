@@ -51,7 +51,7 @@ export function mapEntities(entities: MessageEntity[] | undefined): ExportEntity
   for(const entity of entities || []) {
     const type = ENTITY_TYPES[entity._];
     if(!type) continue;
-    const mapped: ExportEntity = {type, offset: entity.offset, length: entity.length};
+    const mapped: ExportEntity = {type, offset: entity.offset!, length: entity.length!};
     if(entity._ === 'messageEntityTextUrl') mapped.url = entity.url;
     out.push(mapped);
   }
@@ -149,7 +149,7 @@ export async function mapMessage(message: ApiMessage, ctx: MapContext): Promise<
   const peerId = (message as {peerId?: PeerId}).peerId;
   const fromId = (message as {fromId?: PeerId}).fromId ?? peerId;
   const mid = (message as {mid?: number}).mid ?? message.id;
-  const from = await ctx.titleOf(fromId);
+  const from = await ctx.titleOf(fromId!);
   const base = {id: mid, date: message.date, from, outgoing: !!message.pFlags?.out};
 
   if(message._ === 'messageService') {
@@ -172,11 +172,11 @@ export async function mapMessage(message: ApiMessage, ctx: MapContext): Promise<
 
   const replyHeader = message.reply_to;
   if(replyHeader?._ === 'messageReplyHeader' && replyHeader.reply_to_msg_id) {
-    const target = await ctx.known(peerId, replyHeader.reply_to_msg_id);
+    const target = await ctx.known(peerId!, replyHeader.reply_to_msg_id);
     result.replyTo = {id: replyHeader.reply_to_msg_id};
     if(target && target._ === 'message' && !isRestricted(target) && !isSelfDestructingMedia(target)) {
       result.replyTo.text = target.message || undefined;
-      result.replyTo.from = await ctx.titleOf((target as {fromId?: PeerId}).fromId ?? peerId);
+      result.replyTo.from = await ctx.titleOf((target as {fromId?: PeerId}).fromId ?? peerId!);
     }
   }
 

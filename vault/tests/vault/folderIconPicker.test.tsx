@@ -31,9 +31,9 @@ describe('folder icon picker', () => {
   test('picks an emoticon, and clicking the pressed one clears it', async() => {
     const onPick = vi.fn();
     await mount('work', onPick);
-    buttons().find((button) => button.dataset.icon === 'home').click();
+    buttons().find((button) => button.dataset.icon === 'home')!.click();
     expect(onPick).toHaveBeenLastCalledWith('🏠');
-    buttons().find((button) => button.dataset.icon === 'work').click();
+    buttons().find((button) => button.dataset.icon === 'work')!.click();
     expect(onPick).toHaveBeenLastCalledWith(undefined);
   });
 });

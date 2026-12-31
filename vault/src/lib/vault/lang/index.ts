@@ -29,7 +29,7 @@ export function translationCode(langCode: string): string | undefined {
 }
 
 export function applyTranslations(strings: LangPackString[], langCode: string) {
-  const translations = TRANSLATIONS[translationCode(langCode)];
+  const translations = TRANSLATIONS[translationCode(langCode)!];
   if(!translations) return strings;
 
   const places = new Map(strings.map((string, index) => [string.key, index]));

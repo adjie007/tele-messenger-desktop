@@ -39,7 +39,7 @@ index b3de9bf..d47301b 100644
        dialogs.map(async(dialog) => dialog.peerId !== undefined && await managers.appPeersManager.isBroadcast(dialog.peerId) ? dialog.peerId : undefined)
      );
 diff --git a/src/components/archiveDialog.tsx b/src/components/archiveDialog.tsx
-index 3e78588..7a5777e 100644
+index 3e78588..fdac976 100644
 --- a/src/components/archiveDialog.tsx
 +++ b/src/components/archiveDialog.tsx
 @@ -10,6 +10,7 @@ import {FOLDER_ID_ARCHIVE} from '@lib/appManagers/constants';
@@ -55,7 +55,7 @@ index 3e78588..7a5777e 100644
  
    const canKeepDialog = (dialog: Dialog.dialog) => {
 -    if(!isArchivedDialog(dialog)) return false;
-+    if(!isArchivedDialog(dialog) || hiddenChats.has(dialog.peerId)) return false;
++    if(!isArchivedDialog(dialog) || hiddenChats.has(dialog.peerId!)) return false;
  
      const last = lastItem(sortedDialogs());
      if(!last) return true;
@@ -355,7 +355,7 @@ index 0570657..a4963f2 100644
        wrapOptions: titleWrapOptions,
        iconsColor: hotReloadGuard.appDialogsManager.getPrimaryColor(isActive),
 diff --git a/src/components/dialogsContextMenu.ts b/src/components/dialogsContextMenu.ts
-index 7ea7f1c..c9b01bf 100644
+index 7ea7f1c..cc42c64 100644
 --- a/src/components/dialogsContextMenu.ts
 +++ b/src/components/dialogsContextMenu.ts
 @@ -8,6 +8,10 @@ import {ButtonMenuItemOptionsVerifiable} from '@components/buttonMenu';
@@ -377,7 +377,7 @@ index 7ea7f1c..c9b01bf 100644
 +      icon: 'eyecross',
 +      text: 'Vault.HideChat',
 +      onClick: this.onHideChatClick,
-+      verify: async() => isDialog(this.dialog) &&
++      verify: async() => isDialog(this.dialog!) &&
 +        !this.threadId &&
 +        !this.monoforumParentPeerId &&
 +        this.peerId !== rootScope.myId &&
@@ -394,9 +394,9 @@ index 7ea7f1c..c9b01bf 100644
 +      text: 'ExportChat.Menu',
 +      onClick: () => {
 +        const peerId = this.peerId;
-+        import('@lib/chatExport/exportChatApp').then(({startChatExport}) => startChatExport(peerId));
++        import('@lib/chatExport/exportChatApp').then(({startChatExport}) => startChatExport(peerId!));
 +      },
-+      verify: () => isDialog(this.dialog) && !this.threadId && !this.monoforumParentPeerId
++      verify: () => isDialog(this.dialog!) && !this.threadId && !this.monoforumParentPeerId
      }, {
        icon: 'message_crossed',
        text: 'ClearHistory',
@@ -411,7 +411,7 @@ index 7ea7f1c..c9b01bf 100644
 +        return;
 +      }
 +
-+      await hiddenChats.hide(peerId);
++      await hiddenChats.hide(peerId!);
 +      toastNew({langPackKey: 'Vault.Hidden.Toast'});
 +    } catch{
 +      toastNew({langPackKey: 'Error.AnError'});
@@ -574,7 +574,7 @@ index 95b2e5a..f72a15b 100644
    overflow: hidden;
    pointer-events: auto;
 diff --git a/src/components/passcodeLock/passcodeLockScreenController.tsx b/src/components/passcodeLock/passcodeLockScreenController.tsx
-index fa65540..50587ea 100644
+index fa65540..a6f8a7e 100644
 --- a/src/components/passcodeLock/passcodeLockScreenController.tsx
 +++ b/src/components/passcodeLock/passcodeLockScreenController.tsx
 @@ -13,7 +13,10 @@ import EncryptionKeyStore, {importEncryptionKey} from '@lib/passcode/keyStore';
@@ -635,7 +635,7 @@ index fa65540..50587ea 100644
 +      this.savedHash = window.location.hash;
 +      window.location.hash = '';
 +      await isLockedCallback();
-+      this.appStartupDeferred.resolve();
++      this.appStartupDeferred!.resolve();
 +      this.appStartupDeferred = undefined;
 +      await this.lock();
 +      return;
@@ -723,7 +723,7 @@ index d45d5a3..fe493ca 100644
  
      const {listEl, lastMessageSpan} = dialogElement.dom;
 diff --git a/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx b/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx
-index 6e0180e..fc02220 100644
+index 6e0180e..8d57e2b 100644
 --- a/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx
 +++ b/src/components/sidebarLeft/foldersSidebarContent/folderItem.tsx
 @@ -1,4 +1,4 @@
@@ -838,7 +838,7 @@ index 6e0180e..fc02220 100644
 +          when={props.filter}
 +          fallback={<IconTsx icon={props.icon} class="folders-sidebar__folder-item-icon" />}
 +        >
-+          <FolderTabIcon icon={resolveFolderIcon(props.filter).icon} fallback={folderGlyphKey(props.filter)} dontAnimate={props.dontAnimate} size={28} color={props.selected ? 'primary-color' : 'folders-sidebar-item-color'} />
++          <FolderTabIcon icon={resolveFolderIcon(props.filter!).icon} fallback={folderGlyphKey(props.filter!)} dontAnimate={props.dontAnimate} size={28} color={props.selected ? 'primary-color' : 'folders-sidebar-item-color'} />
 +        </Show>
        </Show>
 -      <Show when={title()}>
@@ -1416,7 +1416,7 @@ index 57612e4..d522897 100644
          });
          notification.onclick = () => {
 diff --git a/src/lib/appDialogsManager.ts b/src/lib/appDialogsManager.ts
-index 9eec927..759c11a 100644
+index 9eec927..be66657 100644
 --- a/src/lib/appDialogsManager.ts
 +++ b/src/lib/appDialogsManager.ts
 @@ -146,6 +146,7 @@ import forgetSettledRequest from '@helpers/forgetSettledRequest';
@@ -1431,7 +1431,7 @@ index 9eec927..759c11a 100644
    private foldersOverlay: HTMLElement;
  
    private lazyLoadQueue: LazyLoadQueue;
-+  private hideAllEmptyPlaceholder: HTMLElement;
++  private hideAllEmptyPlaceholder: HTMLElement | undefined;
 +  // A folder switch made because the All tab was hidden keeps the sidebar's open tabs in place.
 +  private keepSidebarOnPick = false;
  
@@ -2050,7 +2050,7 @@ index 27cf0ca..2c54cbd 100644
  };
  
 diff --git a/src/lib/storages/dialogs.ts b/src/lib/storages/dialogs.ts
-index 616a5b8..99aa5fe 100644
+index 616a5b8..9b546a3 100644
 --- a/src/lib/storages/dialogs.ts
 +++ b/src/lib/storages/dialogs.ts
 @@ -40,6 +40,7 @@ import callbackify from '@helpers/callbackify';
@@ -2099,7 +2099,7 @@ index 616a5b8..99aa5fe 100644
 +
 +  private getFolderUnreadPayload(folder: Folder) {
 +    const payload = {...folder, ...this.getVisibleUnreadSets(folder)};
-+    delete payload.dialogs;
++    delete (payload as Partial<typeof payload>).dialogs;
 +    return payload;
 +  }
 +
@@ -2141,7 +2141,7 @@ index 616a5b8..99aa5fe 100644
  
 +  // For what the person sees; the worker's own folder bookkeeping needs every dialog.
 +  public getVisibleCachedDialogs(skipMigrated?: boolean) {
-+    return this.getCachedDialogs(skipMigrated).filter((dialog) => !this.hiddenPeerIds.has(dialog.peerId));
++    return this.getCachedDialogs(skipMigrated).filter((dialog) => !this.hiddenPeerIds.has(dialog.peerId!));
 +  }
 +
    private setDialogIndexInFilter(
@@ -2173,13 +2173,13 @@ index 616a5b8..99aa5fe 100644
 +    type Row = Page['dialogs'][number] & {peerId: PeerId};
 +    const indexKey = this.getDialogIndexKeyByFilterId(filterId);
 +    // The server's count includes the hidden chats this folder holds; a list sized by it would end in empty rows.
-+    const hiddenHere = () => this.getFolderDialogs(filterId, false).filter((dialog) => this.hiddenPeerIds.has(dialog.peerId)).length;
++    const hiddenHere = () => this.getFolderDialogs(filterId, false).filter((dialog) => this.hiddenPeerIds.has(dialog.peerId!)).length;
 +    return pageWithoutHidden<Row, Page & {dialogs: Row[]}>(
 +      (offsetIndex) => this.getDialogsUnfiltered({...options, offsetIndex}) as MaybePromise<Page & {dialogs: Row[]}>,
 +      options.offsetIndex,
 +      this.hiddenPeerIds,
-+      (dialog) => this.getDialogIndex(dialog, indexKey)
-+    ).then((page) => ({...page, count: Math.max(page.dialogs.length, page.count - hiddenHere())}));
++      (dialog) => this.getDialogIndex(dialog, indexKey)!
++    ).then((page) => ({...page, count: Math.max(page.dialogs.length, (page.count ?? 0) - hiddenHere())}));
 +  }
 +
 +  private getDialogsUnfiltered(options: {
@@ -2196,7 +2196,7 @@ index 616a5b8..99aa5fe 100644
      const unreadDialogs = this.getFolderDialogs(filterId, skipMigrated).filter((dialog) => {
        const key = getDialogKey(dialog);
 -      return unreadPeerIds.has(key) || kept.has(key);
-+      return !this.hiddenPeerIds.has(dialog.peerId) && (unreadPeerIds.has(key) || kept.has(key));
++      return !this.hiddenPeerIds.has(dialog.peerId!) && (unreadPeerIds.has(key) || kept.has(key));
      });
  
      const offset = this.getOffsetByIndex(unreadDialogs, offsetIndex, this.getDialogIndexKeyByFilterId(filterId));

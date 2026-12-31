@@ -51,7 +51,7 @@ export class HiddenChats extends EventListenerBase<{change: (change: HiddenChang
   }
 
   private async refresh() {
-    const account = this.account;
+    const account = this.account!;
     const ids = await this.deps.vault.getHiddenChatIds(account);
     if(this.account !== account) return;
     await this.apply(new Set(ids.map(Number) as PeerId[]), false);

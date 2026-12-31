@@ -9,7 +9,7 @@ export const captureGuard = new CaptureGuard({
   isEnabled: () => {
     // Read from the vault once per account: the protection must be on in the first frames of a chat.
     const account = getCurrentAccount();
-    return enabled.get(account) ?? (enabled.set(account, vault.getSettings(account).then((settings) => settings.captureProtection)), enabled.get(account));
+    return enabled.get(account) ?? (enabled.set(account, vault.getSettings(account).then((settings) => settings.captureProtection)), enabled.get(account)!);
   }
 });
 
