@@ -128,6 +128,86 @@ index 9ca7218..0de2efc 100644
      const collapsedCommunityId = this.getCollapsedCommunityId(dialog.peerId);
      if(
        collapsedCommunityId &&
+diff --git a/src/components/call/index.tsx b/src/components/call/index.tsx
+index 46e50ce..208dbca 100644
+--- a/src/components/call/index.tsx
++++ b/src/components/call/index.tsx
+@@ -8,6 +8,7 @@ import safePlay from '@helpers/dom/safePlay';
+ import MovablePanel, {IS_MOVABLE_PANEL} from '@helpers/movablePanel';
+ import onMediaLoad from '@helpers/onMediaLoad';
+ import themeController from '@helpers/themeController';
++import liteMode from '@helpers/liteMode';
+ import classNames from '@helpers/string/classNames';
+ import ListenerSetter from '@helpers/listenerSetter';
+ import CallInstance from '@lib/calls/callInstance';
+@@ -39,6 +40,7 @@ import callVideoCanvasBlur from '@components/call/videoCanvasBlur';
+ import showCallSettingsPopup from '@components/call/settingsPopup';
+ import createCallNotice, {CallNotice} from '@components/call/notice';
+ import createCallSignalBars from '@components/call/signalBars';
++import attachSmallVideoDrag, {VideoCorner} from '@components/vault/dragSmallVideo';
+ import qualityStyles from '@components/call/callQuality.module.scss';
+ import {toastNew} from '@components/toast';
+ import {createEffect, createSignal, on, onCleanup, onMount, Show, untrack, useContext} from 'solid-js';
+@@ -66,6 +68,9 @@ let previousState: MovableState = {...INIT_STATE};
+ 
+ type AnyCallInstance = CallInstance | ConferenceInviteInstance;
+ 
++// kept per call, so a panel closed and opened again has its small video where it was left
++const smallVideoCorners = new WeakMap<AnyCallInstance, VideoCorner>();
++
+ // The top bar and the calls controller can both request a panel for the same instance.
+ const shownInstances = new Set<AnyCallInstance>();
+ 
+@@ -225,6 +230,9 @@ export default function showCallPopup(instance: AnyCallInstance, options: {
+   const resizeVideoContainers = () => {
+     Object.values(videoContainers).forEach((container) => {
+       const isSmall = container.classList.contains('small');
++      const corner = isSmall ? smallVideoCorners.get(instance) : undefined;
++      container.classList.toggle('is-top', !!corner?.top);
++      container.classList.toggle('is-start', !!corner?.start);
+       if(isSmall) {
+         const video = container.querySelector('video');
+         const popupWidth = movablePanel.state;
+@@ -257,7 +265,8 @@ export default function showCallPopup(instance: AnyCallInstance, options: {
+       safePlay(video);
+     }
+ 
+-    attachClickEvent(container, () => {
++    // not attachClickEvent: on a touch screen it presses on mousedown, swapping before a drag can begin
++    container.addEventListener('click', () => {
+       if(!container.classList.contains('small')) {
+         return;
+       }
+@@ -271,6 +280,20 @@ export default function showCallPopup(instance: AnyCallInstance, options: {
+       resizeVideoContainers();
+     });
+ 
++    attachSmallVideoDrag(container, containerEl, (corner) => {
++      const from = container.getBoundingClientRect();
++      smallVideoCorners.set(instance, corner);
++      resizeVideoContainers();
++
++      if(liteMode.isAvailable('motion')) {
++        const to = container.getBoundingClientRect();
++        container.animate(
++          [{transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)`}, {transform: 'none'}],
++          {duration: 200, easing: 'ease-out'}
++        );
++      }
++    }, () => I18n.getIsRTL());
++
+     const canvas = callVideoCanvasBlur(video);
+     canvas.classList.add(_className + '-blur');
+ 
+@@ -739,6 +762,8 @@ export default function showCallPopup(instance: AnyCallInstance, options: {
+             if(findUpClassName(target, 'call-button') ||
+               findUpClassName(target, 'btn-icon') ||
+               findUpClassName(target, 'encryption-badge') ||
++              // the small video is dragged by itself, not the panel
++              (findUpClassName(target, 'call-video-container') as HTMLElement)?.classList.contains('small') ||
+               isFullScreen()) {
+               return false;
+             }
 diff --git a/src/components/chat/topbar.ts b/src/components/chat/topbar.ts
 index 34ff2e1..56254b6 100644
 --- a/src/components/chat/topbar.ts
@@ -2409,6 +2489,33 @@ index 60b88d9..5cf5ab3 100644
 +    }
 +  }
 +}
+diff --git a/src/scss/partials/popups/_call.scss b/src/scss/partials/popups/_call.scss
+index 2c667be..c0a10b6 100644
+--- a/src/scss/partials/popups/_call.scss
++++ b/src/scss/partials/popups/_call.scss
+@@ -350,6 +350,22 @@
+         z-index: 1;
+         border-radius: $border-radius-medium;
+         cursor: pointer;
++        touch-action: none;
++        user-select: none;
++
++        // below the avatar, name and status
++        &.is-top {
++          top: 9.5rem;
++          bottom: auto;
++        }
++
++        &.is-start {
++          inset-inline: 1rem auto;
++        }
++
++        &.is-dragging {
++          cursor: grabbing;
++        }
+       }
+     }
+ 
 diff --git a/src/scss/variables.scss b/src/scss/variables.scss
 index 6d6b84e..c10cb58 100644
 --- a/src/scss/variables.scss
