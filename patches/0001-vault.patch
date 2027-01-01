@@ -129,12 +129,15 @@ index e56fe5a..aee7697 100644
      if(
        collapsedCommunityId &&
 diff --git a/src/components/call/index.tsx b/src/components/call/index.tsx
-index 36d8784..9d3d320 100644
+index 36d8784..8c39341 100644
 --- a/src/components/call/index.tsx
 +++ b/src/components/call/index.tsx
-@@ -9,6 +9,7 @@ import toggleDisability from '@helpers/dom/toggleDisability';
+@@ -7,8 +7,9 @@ import {addFullScreenListener, cancelFullScreen, isFullScreen, requestFullScreen
+ import safePlay from '@helpers/dom/safePlay';
+ import toggleDisability from '@helpers/dom/toggleDisability';
  import MovablePanel, {IS_MOVABLE_PANEL} from '@helpers/movablePanel';
- import onMediaLoad from '@helpers/onMediaLoad';
+-import onMediaLoad from '@helpers/onMediaLoad';
++import waitForVideoSize from '@components/vault/waitForVideoSize';
  import themeController from '@helpers/themeController';
 +import liteMode from '@helpers/liteMode';
  import classNames from '@helpers/string/classNames';
@@ -199,6 +202,15 @@ index 36d8784..9d3d320 100644
      const canvas = callVideoCanvasBlur(video);
      canvas.classList.add(_className + '-blur');
  
+@@ -686,7 +709,7 @@ export default function showCallPopup(instance: AnyCallInstance, options: {
+           let loaded = false;
+           void (async() => {
+             try {
+-              await onMediaLoad(video);
++              await waitForVideoSize(video);
+               loaded = true;
+             } catch(err) {
+               console.error('P2P call video failed to load', err);
 @@ -765,6 +788,8 @@ export default function showCallPopup(instance: AnyCallInstance, options: {
              if(findUpClassName(target, 'call-button') ||
                findUpClassName(target, 'btn-icon') ||
